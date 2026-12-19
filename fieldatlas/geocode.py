@@ -48,6 +48,10 @@ def cache(path):
     db.executescript(
         """
     PRAGMA journal_mode=WAL;
+    CREATE TABLE IF NOT EXISTS recovered (
+      snapshot TEXT, normalized TEXT, benchmark TEXT, variant TEXT,
+      PRIMARY KEY(snapshot, normalized, benchmark)
+    );
     CREATE TABLE IF NOT EXISTS buildings (
       benchmark TEXT, normalized TEXT, status TEXT, matched TEXT, latitude REAL, longitude REAL,
       match_type TEXT, retrieved TEXT, raw_ref TEXT, provider TEXT, PRIMARY KEY(benchmark,normalized)
@@ -183,9 +187,10 @@ def locations(db, snapshot):
             """SELECT s.*, CASE WHEN s.normalized IS NULL THEN 'INVALID'
        ELSE coalesce(b.status,'PROVIDER_ERROR') END status, b.matched,b.latitude,b.longitude,
        b.match_type,b.provider,b.benchmark,b.retrieved,b.raw_ref
-       FROM sites s LEFT JOIN buildings b ON s.normalized=b.normalized AND b.benchmark=?
+       FROM sites s LEFT JOIN recovered r ON r.snapshot=s.snapshot AND r.normalized=s.normalized AND r.benchmark=?
+       LEFT JOIN buildings b ON coalesce(r.variant,s.normalized)=b.normalized AND b.benchmark=?
        WHERE s.snapshot=? ORDER BY org,address_id""",
-            [BENCHMARK, snapshot],
+            [BENCHMARK, BENCHMARK, snapshot],
         )
     ]
 

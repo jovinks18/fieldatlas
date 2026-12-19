@@ -21,8 +21,7 @@ export default defineConfig({
   },
   webServer: [
     {
-      command:
-        "cd .. && .venv/bin/python -m uvicorn fieldatlas.workspace.api:app --host 127.0.0.1 --port 8011",
+      command: "cd .. && PYTHONPATH=. .venv/bin/python tests/browser_server.py",
       env: { FIELDATLAS_STATE: state },
       url: "http://127.0.0.1:8011/api/v1/health",
       reuseExistingServer: false,

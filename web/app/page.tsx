@@ -26,6 +26,7 @@ import {
   Pencil,
   Plus,
   Search,
+  SearchCheck,
   SlidersHorizontal,
   Table2,
   Trash2,
@@ -50,6 +51,10 @@ import {
 } from "./core";
 import { AccountsTable, Strategy } from "./Workspaces";
 import { AccountDetail } from "./Detail";
+import type { ResearchSelection } from "./Research";
+const Research = dynamic(() => import("./Research").then((m) => m.Research), {
+  ssr: false,
+});
 const TerritoryMap = dynamic(() => import("./Map"), { ssr: false });
 const nav = [
   ["territory", "Territory", MapIcon],
@@ -293,6 +298,7 @@ function ListDialog({
   );
 }
 function Workspace() {
+  const [research, investigate] = useState<ResearchSelection | null>(null);
   const [q, set] = useState<Query>({}),
     [loaded, load] = useState(false),
     [collapsed, collapse] = useState(false),
@@ -515,6 +521,16 @@ function Workspace() {
               <span>{v}</span>
             </button>
           ))}
+          <button
+            title="Research"
+            onClick={() => {
+              toggleMobile(false);
+              investigate({ ids: [], specialty: "all" });
+            }}
+          >
+            <SearchCheck />
+            <span>Research</span>
+          </button>
         </nav>
         {!!lists.data?.length && (
           <div className="pinned">
@@ -686,6 +702,18 @@ function Workspace() {
               )}
               {list && (
                 <div className="listtitle">
+                  <button
+                    className="outline"
+                    onClick={() =>
+                      investigate({
+                        ids: [],
+                        specialty: "all",
+                        list: q.list_id,
+                      })
+                    }
+                  >
+                    Research list
+                  </button>
                   <h2>{current?.name}</h2>
                   <button className="outline" onClick={() => show("rename")}>
                     <Pencil />
@@ -700,7 +728,13 @@ function Workspace() {
               <div className="toolbar">
                 <h2>
                   {total.toLocaleString()}{" "}
-                  {q.view === "organizations" ? "organizations" : "locations"}
+                  {q.view === "organizations"
+                    ? total === 1
+                      ? "organization"
+                      : "organizations"
+                    : total === 1
+                      ? "location"
+                      : "locations"}
                 </h2>
                 {territory && (
                   <button
@@ -735,6 +769,17 @@ function Workspace() {
               </div>
               {selected.size > 0 && (
                 <div className="bulk">
+                  <button
+                    className="outline"
+                    onClick={() =>
+                      investigate({
+                        ids: [...selected],
+                        specialty: q.specialty || "orthopedic",
+                      })
+                    }
+                  >
+                    Research
+                  </button>
                   <button onClick={() => pick(new Set())}>
                     <X />
                     Clear selection
@@ -922,6 +967,9 @@ function Workspace() {
           open={open}
           close={() => open(null)}
           save={() => show("one")}
+          research={() =>
+            investigate({ ids: [detail.id], specialty: detail.specialty })
+          }
         />
       )}
       {modal === "filters" ? (
@@ -948,6 +996,9 @@ function Workspace() {
             }}
           />
         )
+      )}
+      {research && (
+        <Research selection={research} close={() => investigate(null)} />
       )}
       {notice && (
         <div className="toast" role="status">

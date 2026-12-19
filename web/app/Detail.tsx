@@ -42,6 +42,8 @@ type Detail = {
   account: {
     specialty_mix: string;
     risks: string;
+    reported_phones: string;
+    review_guidance: string[];
     zip_code: string;
     num_org_mem: string;
     adrs_id: string;
@@ -268,6 +270,7 @@ function Verification({
 }
 
 export function AccountDetail({
+  research,
   site,
   open,
   close,
@@ -277,6 +280,7 @@ export function AccountDetail({
   open: (s: Site) => void;
   close: () => void;
   save: () => void;
+  research: () => void;
 }) {
   const [editing, edit] = useState(false);
   const info = useQuery({
@@ -301,7 +305,7 @@ export function AccountDetail({
               <br />
               {telephone(r.phone)}
             </p>
-            <div className="rowline">
+            <div className="rowline flex-wrap">
               <button className="primary" onClick={() => edit(true)}>
                 <ClipboardCheck />
                 Record verification
@@ -309,6 +313,9 @@ export function AccountDetail({
               <button className="outline" onClick={save}>
                 <Bookmark />
                 Save to list
+              </button>
+              <button className="outline" onClick={research}>
+                Research account
               </button>
             </div>
             <div className="next">
@@ -321,6 +328,23 @@ export function AccountDetail({
               )}
             </div>
             <h3>Observed facts</h3>
+            {d.account.review_guidance.length > 0 && (
+              <section className="researchBox">
+                <b>Branch checks</b>
+                {d.account.reported_phones && (
+                  <p>
+                    CMS ·{" "}
+                    {d.account.reported_phones
+                      .split(" | ")
+                      .map(telephone)
+                      .join(" · ")}
+                  </p>
+                )}
+                {d.account.review_guidance.map((v) => (
+                  <p key={v}>{v}</p>
+                ))}
+              </section>
+            )}
             <p>
               {r.target_count} of {r.observed} clinicians · {r.branches} Houston
               sites · {d.account.num_org_mem || "Unknown"} group members

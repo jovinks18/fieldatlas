@@ -1,5 +1,43 @@
 # Fieldatlas · Houston office research
 
+## Milestone 4 · Account research and territory quality
+
+[Delivery report](MILESTONE_4.md) · [Implementation plan](MILESTONE_4_PLAN.md) · [Research source manifest](config/research_sources.json)
+
+This local checkout contains the scored release, geocode cache and live pending research. Open [Fieldatlas](http://127.0.0.1:3000) after `make dev`. If upgrading an older checkout, stop the services and run `make setup` and `make web-setup` first. On a fresh checkout follow Milestone 3 through `make geocode` below, then run the commands here. Use a single local API process and stop it before running the maintenance commands. The operational SQLite migration runs automatically. Use a backup of data/workspace.sqlite made with services stopped if you need to restore the original state.
+
+```sh
+make research-baseline
+make geocode-recover
+make research-pilot
+make research-report
+make test
+make test-e2e
+make build
+make dev
+```
+
+The baseline command writes a first-measurement JSON per CMS hash in outputs/research and refreshes current.json. Run it before recovery or new reviews. Recovery tries equivalent street spellings, retains the original Census result and writes recovery.json. The pilot is optional and tied to the December 17 release. Review URLs and current source terms before using it with another release or after a policy change. The command skips existing pilot jobs, including failures. Use Retry on an individual job to make a separate attempt. The evaluation command creates [evaluation.json](outputs/research/evaluation.json) with source provenance, reviewed decisions, metrics and before/after coverage. Treat the local research outputs as business records and keep them out of version control.
+
+### Operator workflow
+
+1. Open **Research** in the sidebar to see the pilot. Start a new job with **Research account** in a detail panel, **Research** on a selection in Territory, Accounts or Verification, or **Research list** in a saved list.
+2. Provide up to five permitted public business URLs, one per line. Each URL applies to each selected site, so use a common directory only when relevant to all. Submit different source categories separately. Confirm the terms allow retrieval. Avoid personal, patient, login, form submission and token-bearing URLs. The maximum is 150 sites per batch. Manual mode works without API keys.
+3. Check the branch ID, suite and contact context in the comparison. Match scores are rule scores. A directory may mention several sites and phone numbers. Review each excerpt at the linked source. A job can finish without establishing a branch match. Do not use site-level observations as vendor access or ownership evidence.
+4. Add business notes and preview a decision. **Accept** can affect scoring only for a branch-qualified check explicitly shown in the preview. Other accepted facts remain in the research ledger. **Reject** closes the proposal. **Flag** defers it. **Record correction** preserves a suggested value for further review. It cannot edit the CMS address, reroute a pin or retire an existing check. Use Record verification for genuine independently documented supersession. Refresh after concurrent changes.
+
+### Providers and limits
+
+Export overrides from [.env.example](.env.example) in the API shell before startup. Never put credentials in NEXT_PUBLIC variables. The default research path has zero paid requests. It sends only public page GET requests, validates robots and destinations at each hop and caches extracted results for 24 hours. Source category sets priority from 1 for practice to 5 for directory. This is a review aid. The operator must check usage rights and identity. The collector cannot interpret a site's legal terms. It blocks known restricted pilot domains and fails closed on unavailable robots rules except 404/410.
+
+Optional [Brave Search](https://api-dashboard.search.brave.com/documentation/services/web-search) uses BRAVE_SEARCH_API_KEY, RESEARCH_ALLOWED_DOMAINS (comma-separated exact hostnames with approved terms) and RESEARCH_SEARCH_USD (contract price per query). It sends the public organization name and address. Search snippets are discarded. Optional model extraction requires RESEARCH_MODEL_URL (trusted HTTPS chat completions endpoint with strict structured output), RESEARCH_MODEL, RESEARCH_MODEL_KEY and RESEARCH_MODEL_MAX_USD (conservative per-request ceiling). It sends up to 20 short business excerpts, with 800 completion tokens maximum. The model can propose only literal, referenced workflow fields validated locally. It cannot browse, call tools, change scores or approve results. Enable it only where sharing those excerpts is permitted.
+
+Set a request count and USD allowance per site. Each job permits 1–20 requests including robots, redirects, retries and optional providers. The maximum batch reservation is $5, default $0. The displayed amount uses configured reservations, independent of provider invoices. Retry creates a fresh budget. Cancellation prevents further requests and result publication, but an in-flight request may finish. On restart queued jobs resume and interrupted jobs become partial for explicit retry. The test server uses a new temporary SQLite file and replays an isolated cached excerpt, with no live verification writes.
+
+### Research API
+
+Under `/api/v1/research` use GET to list and POST to queue. GET `/{job}` returns sources and comparisons. POST `/{job}/cancel` or `/{job}/retry` controls jobs. POST `/{job}/review/{proposal}` previews a decision. Include `?save=true` to record the reviewed decision with the same verification revision and proposal version. See [interactive request schemas](http://127.0.0.1:8000/docs).
+
 ## Milestone 3 · Local territory workspace
 
 This checkout already has the Houston database and geocoding cache. Run `make dev` from the project root and open [Territory](http://127.0.0.1:3000). The [API docs](http://127.0.0.1:8000/docs) run alongside it. Stop both with Ctrl+C. See [architecture, endpoint inventory, measurements and screenshots](MILESTONE_3.md).

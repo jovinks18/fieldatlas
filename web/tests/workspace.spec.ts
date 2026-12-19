@@ -40,6 +40,9 @@ test("territory selection, clustering and named list lifecycle", async ({
     selected!,
   );
   await page.locator("tbody input:not(:checked)").first().check();
+  await page.locator(".bulk").getByText("Research").click();
+  await expect(page.getByRole("dialog")).toContainText("2 selected locations");
+  await page.keyboard.press("Escape");
   await nav(page, "Territory");
   await expect(page.locator(".card input:checked")).toHaveCount(2);
   await page.locator(".marker.cluster").first().click();
@@ -60,6 +63,9 @@ test("territory selection, clustering and named list lifecycle", async ({
   await page.reload();
   await expect(page.locator("tbody tr")).toHaveCount(2);
   await shot(page, "list-detail");
+  await page.getByText("Research list").click();
+  await expect(page.getByRole("dialog")).toContainText("Research saved list");
+  await page.keyboard.press("Escape");
   await page.getByText("Rename", { exact: true }).click();
   await page.getByLabel("List name").fill("Reviewed locations");
   await page.locator("dialog footer").getByText("Rename").click();
@@ -227,4 +233,62 @@ test("list-only fallback, all specialties, exclusions and export", async ({
   await page.locator(".namelink").first().click();
   await page.getByText("Save to list", { exact: true }).click();
   await expect(page.getByLabel("List name")).toBeVisible();
+});
+
+test("research, compare and review a cached public branch with isolated state", async ({
+  page,
+}) => {
+  await page.goto("/?page=verification&q=2600+Loop");
+  await page.locator(".namelink").first().click();
+  await page.getByRole("button", { name: "Research account" }).click();
+  const modal = page.getByRole("dialog", { name: "Account research" });
+  await modal
+    .getByLabel(/Public URLs/)
+    .fill(
+      "https://www.oadoc.com/houston-heights-orthopaedic-surgery-houston-tx/",
+    );
+  await modal.getByRole("checkbox").check();
+  await shot(page, "research-start");
+  await modal.getByText("Queue research").click();
+  await expect(modal.locator(".comparison")).toContainText("Suite 100");
+  await expect(modal).toContainText("COMPLETED");
+  await shot(page, "research-review");
+  const evaluate = async (action: string) => {
+    await modal.getByLabel("Review decision").selectOption(action);
+    if (action === "CORRECT")
+      await modal
+        .getByLabel(/Proposed correction/)
+        .fill("Confirm building entrance before a visit");
+    await modal
+      .getByLabel("Business notes")
+      .fill("Review the published address and confirm signage separately.");
+    await modal.getByText("Preview decision").click();
+    await expect(modal).toContainText("Review impact");
+    if (action === "ACCEPT") {
+      await expect(modal).toContainText("Coverage 50% → 80%");
+      await modal.evaluate((el) => (el.scrollTop = el.scrollHeight));
+      await shot(page, "research-preview");
+    }
+    await modal.getByText("Confirm decision").click();
+    await expect(modal.locator(".eyebrow").last()).toContainText(action);
+  };
+  await evaluate("FLAG");
+  await evaluate("CORRECT");
+  await evaluate("ACCEPT");
+  await modal.locator(".factList button").nth(1).click();
+  await evaluate("REJECT");
+  await modal.getByText("Jobs", { exact: true }).click();
+  await expect(modal.locator(".jobRow")).toHaveCount(1);
+  await shot(page, "research-jobs");
+  await page.reload();
+  await nav(page, "Research");
+  await page.locator(".jobRow").first().click();
+  await expect(page.locator(".comparison")).toContainText("ACCEPT");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await shot(page, "research-mobile");
+  await expect(
+    page
+      .getByRole("dialog", { name: "Account research" })
+      .evaluate((e) => e.scrollWidth <= e.clientWidth),
+  ).resolves.toBeTruthy();
 });

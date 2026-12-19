@@ -1,0 +1,114 @@
+[
+  {
+    "site": "9931529062-TX770241736HO8731XFWYX327",
+    "specialty": "orthopedic",
+    "category": "Location",
+    "url": "https://www.fondren.com/locations/memorial/",
+    "cohort": "pilot"
+  },
+  {
+    "site": "2567431877-TX770302725HO6560XSTXX303",
+    "specialty": "orthopedic",
+    "category": "Location",
+    "url": "https://www.mysurgeon.com/location/tx/houston",
+    "cohort": "pilot"
+  },
+  {
+    "site": "0941285928-TX770928915HO2600XWXXX401",
+    "specialty": "orthopedic",
+    "category": "Location",
+    "url": "https://www.oadoc.com/houston-heights-orthopaedic-surgery-houston-tx/",
+    "cohort": "pilot"
+  },
+  {
+    "site": "5193149706-TX770241945HO8301XFWYX301",
+    "specialty": "orthopedic",
+    "category": "Location",
+    "url": "https://texasregionalphysicians.com/locations/",
+    "cohort": "pilot"
+  },
+  {
+    "site": "8426960360-TX770301540HO6400XSTXX301",
+    "specialty": "orthopedic",
+    "category": "Health system",
+    "url": "https://www.utphysicians.com/clinic/ut-cardiothoracic-and-vascular-surgery-clinic-tmc/",
+    "cohort": "pilot"
+  },
+  {
+    "site": "9436417672-TX770047009HO1213XDRXX308",
+    "specialty": "gastroenterology",
+    "category": "Location",
+    "url": "https://www.hrgastro.com/contact-us-gastroenterology-hepatology-sugar-land-humble-kingwood-houston-tx.html",
+    "cohort": "pilot"
+  },
+  {
+    "site": "7214962117-TX770896158HO10950PKWY301",
+    "specialty": "gastroenterology",
+    "category": "Location",
+    "url": "https://cls.health/locations/gastroenterology-southeast-houston",
+    "cohort": "pilot"
+  },
+  {
+    "site": "0446429757-TX770822439HO12121AVEX316",
+    "specialty": "gastroenterology",
+    "category": "Location",
+    "url": "https://giccpa.com/home/contact_us",
+    "cohort": "pilot"
+  },
+  {
+    "site": "5496798449-TX770902842HO275XXDRXX401",
+    "specialty": "gastroenterology",
+    "category": "Location",
+    "url": "https://www.dldcgi.com/digestive-and-liver-disease-center-contact-us",
+    "cohort": "pilot"
+  },
+  {
+    "site": "6608871439-TX770242556HO915XXRDXX301",
+    "specialty": "gastroenterology",
+    "category": "Location",
+    "url": "https://www.gidocs.com/contact-5",
+    "cohort": "pilot"
+  },
+  {
+    "site": "3870966393-TX770896155HO11920BLVD319",
+    "specialty": "cardiology",
+    "category": "Location",
+    "url": "https://southeastcardio.com/contact/",
+    "cohort": "pilot"
+  },
+  {
+    "site": "8022243971-TX770302309HO6624XSTXX302",
+    "specialty": "cardiology",
+    "category": "Health system",
+    "url": "https://www.bcm.edu/healthcare/for-patients/locations/cardiology-fannin-tower",
+    "cohort": "pilot"
+  },
+  {
+    "site": "5597736470-TX770704541HO13325RDXX301",
+    "specialty": "cardiology",
+    "category": "Location",
+    "url": "https://www.theheartcarecenter.com/locations/houston-tx/",
+    "cohort": "pilot"
+  },
+  {
+    "site": "4789950247-TX770135531HO1910XRDXX401",
+    "specialty": "cardiology",
+    "category": "Location",
+    "url": "https://www.centerwellprimarycare.com/en/locations/houston",
+    "cohort": "pilot"
+  },
+  {
+    "site": "5294625042-TX770822437HO12121AVEX319",
+    "specialty": "cardiology",
+    "category": "Location",
+    "url": "https://vitalheartandvein.com/locations/west-houston/",
+    "cohort": "pilot"
+  },
+  {
+    "site": "8426960360-TX770303005HO6410XSTXX302",
+    "specialty": "orthopedic",
+    "category": "Health system",
+    "url": "https://www.utphysicians.com/location/ut-professional-building-tmc/",
+    "cohort": "holds"
+  }
+]

@@ -42,3 +42,14 @@ build:
 	cd web && npm run typecheck && npm run build
 test-e2e:
 	cd web && npm test
+
+.PHONY: research-baseline geocode-recover research-pilot research-report
+research-baseline:
+	$(PY) -m fieldatlas.research.quality
+geocode-recover:
+	$(PY) -m fieldatlas.research.quality recover
+	$(PY) -m fieldatlas.geocode audit
+research-pilot:
+	$(PY) -m fieldatlas.research pilot
+research-report:
+	$(PY) -m fieldatlas.research report

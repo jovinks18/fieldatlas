@@ -31,11 +31,27 @@ class Workspace:
         self.facts = {}
         self.geo = {}
         self.seed = {}
+        self.collisions = {}
         with connect(data, True) as d:
             self.source = json.loads(
                 d.execute("SELECT metadata FROM snapshot").fetchone()[0]
             )
             self.sha = self.source["sha256"]
+            for sid, other, number, size in d.execute(
+                """
+                WITH rosters AS (
+                    SELECT org_pac_id, adrs_id, list(npi ORDER BY npi) AS roster
+                    FROM office_clinicians GROUP BY ALL
+                ), sites AS (
+                    SELECT org_pac_id, adrs_id, adr_ln_1, zip_code, phone, roster
+                    FROM offices JOIN rosters USING(org_pac_id, adrs_id)
+                )
+                SELECT a.org_pac_id || '-' || a.adrs_id,b.adr_ln_1,b.phone,len(a.roster)
+                FROM sites a JOIN sites b USING(org_pac_id,zip_code,roster)
+                WHERE a.adr_ln_1 <> b.adr_ln_1 ORDER BY 1,2
+            """
+            ).fetchall():
+                self.collisions.setdefault(sid, []).append((other, number, size))
             for run in rows(
                 d,
                 """SELECT * FROM scoring_runs WHERE source_sha256=?
@@ -69,6 +85,8 @@ class Workspace:
         with closing(self.open()) as db, db:
             if db.execute("PRAGMA user_version").fetchone()[0] < 1:
                 db.executescript((ROOT / "migrations/001.sql").read_text())
+            if db.execute("PRAGMA user_version").fetchone()[0] < 2:
+                db.executescript((ROOT / "migrations/002.sql").read_text())
             db.execute("BEGIN IMMEDIATE")
             db.execute("DELETE FROM projection")
             db.execute("DELETE FROM search")
@@ -167,6 +185,24 @@ class Workspace:
 
     def detail(self, db, t, sid):
         a, parts, current = self.calculate(t, sid, self.history(db, sid))
+        guidance = []
+        if "multiple_phones" in a["risks"]:
+            guidance.append(
+                "CMS lists multiple numbers. Establish which line serves this suite and separate scheduling, fax and department contacts. Keep the hold pending a reconciled source."
+            )
+        if a["telephone_status"] == "conflicting" and a["phone"]:
+            guidance.append(
+                "The public listing and CMS disagree. Confirm the operating entity and branch line before superseding any observation."
+            )
+        if a["group_count"] > 1:
+            guidance.append(
+                f'{a["group_count"]} CMS groups share the address ID. Check the suite and outpatient entrance independently.'
+            )
+        for other, number, size in self.collisions.get(sid, []):
+            guidance.append(
+                f'{other} ({number or "no unique number"}) shares all {size} observed clinicians and the ZIP. Retain separate IDs and verify the street number.'
+            )
+        a["review_guidance"] = guidance
         f = self.facts[t, sid][0]
         return dict(
             id=sid,
