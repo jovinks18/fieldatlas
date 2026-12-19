@@ -1,0 +1,975 @@
+"use client";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import {
+  QueryClient,
+  QueryClientProvider,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import {
+  ArrowDownWideNarrow,
+  Bookmark,
+  ChartNoAxesCombined,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardCheck,
+  Database,
+  Download,
+  Folder,
+  Map as MapIcon,
+  MapPin,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Pencil,
+  Plus,
+  Search,
+  SlidersHorizontal,
+  Table2,
+  Trash2,
+  X,
+} from "lucide-react";
+import {
+  Site,
+  Page,
+  List,
+  Query,
+  SetQuery,
+  api,
+  base,
+  nice,
+  Status,
+  Fit,
+  labels,
+  statuses,
+  Dialog,
+  ErrorLine,
+  Empty,
+} from "./core";
+import { AccountsTable, Strategy } from "./Workspaces";
+import { AccountDetail } from "./Detail";
+const TerritoryMap = dynamic(() => import("./Map"), { ssr: false });
+const nav = [
+  ["territory", "Territory", MapIcon],
+  ["accounts", "Accounts", Table2],
+  ["verification", "Verification", ClipboardCheck],
+  ["strategy", "Strategy", ChartNoAxesCombined],
+  ["lists", "Saved lists", Bookmark],
+] as const;
+const fields = [
+  "min_fit",
+  "max_fit",
+  "min_confidence",
+  "max_confidence",
+  "min_coverage",
+  "max_coverage",
+  "min_observed",
+  "max_observed",
+  "mapped",
+  "org",
+  "scope",
+  "readiness",
+];
+const blank: Query = Object.fromEntries(fields.map((k) => [k, ""]));
+function Filters({
+  q,
+  update,
+  close,
+}: {
+  q: Query;
+  update: SetQuery;
+  close: () => void;
+}) {
+  return (
+    <Dialog title="Filter locations" close={close}>
+      <form
+        className="dialogbody"
+        onSubmit={(e) => {
+          e.preventDefault();
+          update({
+            ...blank,
+            ...(Object.fromEntries(new FormData(e.currentTarget)) as Query),
+          });
+          close();
+        }}
+      >
+        <div className="two">
+          <label>
+            Population
+            <select name="scope" defaultValue={q.scope}>
+              <option value="">Eligible only</option>
+              <option value="all">All candidates</option>
+            </select>
+          </label>
+          <label>
+            Readiness
+            <select name="readiness" defaultValue={q.readiness}>
+              <option value="">All statuses</option>
+              {Object.entries(statuses).map(([k, v]) => (
+                <option value={k} key={k}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {Object.entries({
+          fit: "Commercial fit",
+          confidence: "Data confidence",
+          coverage: "Evidence coverage",
+          observed: "Clinicians",
+        }).map(([k, v]) => (
+          <div key={k}>
+            <b>{v}</b>
+            <div className="two">
+              {["min", "max"].map((s) => (
+                <input
+                  key={s}
+                  aria-label={v + " " + s}
+                  type="number"
+                  step={k === "observed" ? 1 : 0.01}
+                  min={k === "observed" ? 1 : 0}
+                  max={k === "observed" ? 1000000 : 100}
+                  placeholder={s === "min" ? "Minimum" : "Maximum"}
+                  name={s + "_" + k}
+                  defaultValue={q[s + "_" + k]}
+                />
+              ))}
+            </div>
+          </div>
+        ))}
+        <div className="two">
+          <label>
+            Mapping
+            <select name="mapped" defaultValue={q.mapped}>
+              <option value="">All locations</option>
+              <option value="true">Mapped</option>
+              <option value="false">Unmapped</option>
+            </select>
+          </label>
+          <label>
+            Group PAC ID
+            <input name="org" placeholder="Any group" defaultValue={q.org} />
+          </label>
+        </div>
+        <footer>
+          <button
+            type="button"
+            onClick={() => {
+              update(blank);
+              close();
+            }}
+          >
+            Clear filters
+          </button>
+          <button className="primary">Apply filters</button>
+        </footer>
+      </form>
+    </Dialog>
+  );
+}
+function ListDialog({
+  lists,
+  ids,
+  mode,
+  current,
+  close,
+  done,
+}: {
+  lists: List[];
+  ids: string[];
+  mode: string;
+  current?: List;
+  close: () => void;
+  done: (id: string) => void;
+}) {
+  const [choice, setChoice] = useState("");
+  const client = useQueryClient();
+  const submit = useMutation({
+    mutationFn: async (name: string) => {
+      let id = choice || current?.id || "";
+      if (mode === "delete") {
+        await api("/lists/" + id + "?confirm=true", "DELETE");
+        return "";
+      }
+      if (mode === "rename") {
+        await api("/lists/" + id, "PATCH", { name });
+        return id;
+      }
+      if (!choice) id = (await api<List>("/lists", "POST", { name })).id;
+      if (ids.length) await api("/lists/" + id + "/accounts", "POST", { ids });
+      return id;
+    },
+    onSuccess: async (id) => {
+      await client.invalidateQueries();
+      done(id);
+    },
+  });
+  return (
+    <Dialog
+      title={
+        mode === "delete"
+          ? "Delete list?"
+          : mode === "rename"
+            ? "Rename list"
+            : ids.length
+              ? "Save to list"
+              : "Create a list"
+      }
+      close={close}
+    >
+      <form
+        className="dialogbody"
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit.mutate(String(new FormData(e.currentTarget).get("name")));
+        }}
+      >
+        {mode === "delete" ? (
+          <p>
+            Permanently delete “{current?.name}” and its membership? Account
+            records will remain intact.
+          </p>
+        ) : (
+          <>
+            {!!ids.length && (
+              <p>
+                {ids.length} selected location{ids.length !== 1 ? "s" : ""}.
+                Saving a location does not grant visit clearance.
+              </p>
+            )}
+            {!!ids.length && lists.length > 0 && (
+              <label>
+                Destination
+                <select
+                  value={choice}
+                  onChange={(e) => setChoice(e.target.value)}
+                >
+                  <option value="">New list</option>
+                  {lists.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {!choice && (
+              <label>
+                List name
+                <input
+                  name="name"
+                  maxLength={80}
+                  required
+                  autoFocus
+                  defaultValue={mode === "rename" ? current?.name : ""}
+                />
+              </label>
+            )}
+          </>
+        )}
+        <ErrorLine error={submit.error} />
+        <footer>
+          <button type="button" onClick={close}>
+            Cancel
+          </button>
+          <button
+            className={mode === "delete" ? "danger" : "primary"}
+            disabled={submit.isPending}
+          >
+            {mode === "delete"
+              ? "Delete list"
+              : mode === "rename"
+                ? "Rename"
+                : ids.length
+                  ? "Save locations"
+                  : "Create list"}
+          </button>
+        </footer>
+      </form>
+    </Dialog>
+  );
+}
+function Workspace() {
+  const [q, set] = useState<Query>({}),
+    [loaded, load] = useState(false),
+    [collapsed, collapse] = useState(false),
+    [mobile, toggleMobile] = useState(false);
+  const [text, change] = useState(""),
+    [modal, show] = useState(""),
+    [selected, pick] = useState(new Set<string>()),
+    [detail, open] = useState<Site | null>(null);
+  const [active, focus] = useState(""),
+    [hover, highlight] = useState(""),
+    [mobileMap, switchMap] = useState(false),
+    [failed, fail] = useState(false);
+  const [notice, notify] = useState("");
+  const search = useRef<HTMLInputElement>(null),
+    panel = useRef<HTMLDivElement>(null);
+  const page = q.page || "territory",
+    territory = page === "territory",
+    verification = page === "verification",
+    list = page === "lists";
+  const update: SetQuery = (v, replace = false) => {
+    const next: Query = { ...q, offset: "", ...v };
+    Object.keys(next).forEach((k) => {
+      if (!next[k]) delete next[k];
+    });
+    const url = "?" + new URLSearchParams(next).toString();
+    if (replace) window.history.replaceState(null, "", url);
+    else window.history.pushState(null, "", url);
+    set(next);
+    change(next.q || "");
+    toggleMobile(false);
+    focus("");
+    highlight("");
+    const switchingViews =
+      (territory && v.page === "accounts") ||
+      (page === "accounts" && v.page === "territory");
+    if (switchingViews) switchMap(false);
+    else if (
+      v.page ||
+      v.specialty ||
+      v.list_id !== undefined ||
+      v.readiness !== undefined
+    ) {
+      pick(new Set());
+      switchMap(false);
+    }
+  };
+  useEffect(() => {
+    function sync() {
+      const next = Object.fromEntries(new URLSearchParams(location.search));
+      set(next);
+      change(next.q || "");
+      open(null);
+      show("");
+      pick(new Set());
+      focus("");
+    }
+    function key(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key === "k") {
+        e.preventDefault();
+        search.current?.focus();
+      }
+      if (e.key === "Escape") toggleMobile(false);
+    }
+    sync();
+    load(true);
+    collapse(localStorage.getItem("fieldatlas.collapse") === "1");
+    window.addEventListener("popstate", sync);
+    window.addEventListener("keydown", key);
+    return () => {
+      window.removeEventListener("popstate", sync);
+      window.removeEventListener("keydown", key);
+    };
+  }, []);
+  useEffect(() => {
+    if (text === (q.q || "")) return;
+    const timer = setTimeout(() => update({ q: text }, true), 200);
+    return () => clearTimeout(timer);
+  }, [text, q]);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => notify(""), 3500);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  const client = useQueryClient();
+  const health = useQuery({
+    queryKey: ["health"],
+    queryFn: () => api<{ release: string }>("/health"),
+  });
+  const lists = useQuery({
+    queryKey: ["lists"],
+    queryFn: () => api<List[]>("/lists"),
+  });
+  const current = lists.data?.find((l) => l.id === q.list_id);
+  const level = verification ? q.readiness || "RESEARCH_REQUIRED" : q.readiness;
+  const params = new URLSearchParams();
+  for (const k of [
+    ...fields,
+    "q",
+    "specialty",
+    "view",
+    "direction",
+    "sort",
+    "offset",
+    "list_id",
+  ])
+    if (q[k]) params.set(k, q[k]);
+  if (level) params.set("readiness", level);
+  params.set("limit", "50");
+  const qs = params.toString(),
+    pageNum = Math.floor(+(q.offset || 0) / 50);
+  const query = useQuery({
+    queryKey: ["sites", territory, qs],
+    enabled: loaded && page !== "strategy" && (!list || !!q.list_id),
+    queryFn: () => api<Page>((territory ? "/map" : "/accounts") + "?" + qs),
+  });
+  const rows = query.data?.items,
+    total = query.data?.total || 0;
+  const mapped = useMemo(
+    () => rows?.filter((s) => s.status === "MATCHED") || [],
+    [rows],
+  );
+  const counts = useQuery({
+    queryKey: ["counts", q.specialty],
+    enabled: verification,
+    queryFn: () =>
+      api<Page>(
+        "/verification?scope=all&limit=5000&specialty=" +
+          (q.specialty || "orthopedic"),
+      ),
+  });
+  const remove = useMutation({
+    mutationFn: (s: Site) =>
+      api("/lists/" + q.list_id + "/accounts/" + s.id, "DELETE"),
+    onSuccess: () => {
+      client.invalidateQueries();
+      pick(new Set());
+      notify("Location removed");
+    },
+  });
+  function toggle(id: string) {
+    const next = new Set(selected);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    pick(next);
+  }
+  function all() {
+    if (!rows) return;
+    const next = new Set(selected),
+      clean = rows.every((r) => next.has(r.id));
+    rows.forEach((r) => (clean ? next.delete(r.id) : next.add(r.id)));
+    pick(next);
+  }
+  function navigate(p: string, lid = "") {
+    if (territory && p === "accounts") {
+      update({ page: p });
+      return;
+    }
+    if (page === "accounts" && p === "territory") {
+      // Map pins always represent individual locations.
+      update({ page: p, view: "", sort: "", direction: "" });
+      return;
+    }
+    const fresh: Query = Object.fromEntries(Object.keys(q).map((k) => [k, ""]));
+    update({
+      ...fresh,
+      page: p,
+      specialty:
+        p === "strategy" && q.specialty === "all"
+          ? "orthopedic"
+          : q.specialty || "orthopedic",
+      list_id: lid,
+    });
+  }
+  const filterCount = fields.filter(
+    (f) => q[f] && (!verification || f !== "readiness"),
+  ).length;
+  const filterButton = (
+    <button className="outline" onClick={() => show("filters")}>
+      <SlidersHorizontal />
+      Filters{filterCount ? " · " + filterCount : ""}
+    </button>
+  );
+  const saveButton = (
+    <button className="primary" onClick={() => show("save")}>
+      <Bookmark />
+      Save {selected.size}
+    </button>
+  );
+  const listHome = list && !q.list_id;
+  const sideOpen = mobile ? " open" : "";
+  const fallback = failed || !mapped.length;
+  return (
+    <main className={collapsed ? "collapsed" : ""}>
+      {mobile && (
+        <button
+          className="mobileback"
+          aria-label="Dismiss navigation"
+          onClick={() => toggleMobile(false)}
+        />
+      )}
+      <aside className={sideOpen}>
+        <div className="brand">
+          <svg width="26" height="26" viewBox="0 0 28 28" fill="none">
+            <path
+              d="M2 6 10 2v20l-8 4zM12 2l7 4v20l-7-4zM21 6l5-3v20l-5 3z"
+              fill="currentColor"
+            />
+          </svg>
+          <strong>Fieldatlas</strong>
+        </div>
+        <nav>
+          {nav.map(([k, v, Icon]) => (
+            <button
+              key={k}
+              title={v}
+              className={page === k ? "active" : ""}
+              onClick={() => navigate(k)}
+            >
+              <Icon />
+              <span>{v}</span>
+            </button>
+          ))}
+        </nav>
+        {!!lists.data?.length && (
+          <div className="pinned">
+            <small>Saved lists</small>
+            {lists.data.slice(0, 7).map((l) => (
+              <button
+                className={l.id === q.list_id ? "active" : ""}
+                key={l.id}
+                onClick={() => navigate("lists", l.id)}
+              >
+                <Folder />
+                <span>{l.name}</span>
+                <small>{l.size}</small>
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="bottom">
+          <div className="source">
+            <Database />
+            <div>
+              CMS release<small>{health.data?.release || "Checking…"}</small>
+            </div>
+          </div>
+          <button
+            className="collapse"
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            onClick={() => {
+              collapse(!collapsed);
+              localStorage.setItem(
+                "fieldatlas.collapse",
+                collapsed ? "0" : "1",
+              );
+            }}
+          >
+            {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+            <span>Collapse sidebar</span>
+          </button>
+        </div>
+      </aside>
+      <div className="work">
+        <header className="topbar">
+          <button
+            className="hamb"
+            aria-label="Open navigation"
+            onClick={() => toggleMobile(true)}
+          >
+            <Menu />
+          </button>
+          <h2>{nav.find((n) => n[0] === page)?.[1]}</h2>
+          <span className="market">
+            <MapPin />
+            Houston, TX
+          </span>
+          <select
+            className="specialty"
+            aria-label="Specialty"
+            value={q.specialty || "orthopedic"}
+            onChange={(e) => update({ specialty: e.target.value })}
+          >
+            {Object.entries(labels)
+              .filter(([k]) => page !== "strategy" || k !== "all")
+              .map(([k, v]) => (
+                <option value={k} key={k}>
+                  {v}
+                </option>
+              ))}
+          </select>
+          <small className="release">CMS · {health.data?.release}</small>
+          <div className="flex-1" />
+          {page !== "strategy" && !listHome && (
+            <label className="search">
+              <Search />
+              <input
+                ref={search}
+                type="search"
+                aria-label="Search accounts"
+                placeholder="Search accounts or addresses"
+                value={text}
+                onChange={(e) => change(e.target.value)}
+              />
+              <kbd>⌘ K</kbd>
+            </label>
+          )}
+          {listHome ? (
+            <button className="primary" onClick={() => show("new")}>
+              <Plus />
+              New list
+            </button>
+          ) : (
+            page !== "strategy" && (
+              <a
+                className="outline export"
+                title="Export filtered CSV"
+                href={base + "/export.csv?" + qs}
+              >
+                <Download />
+                <span>Export</span>
+              </a>
+            )
+          )}
+        </header>
+        {page === "strategy" ? (
+          <Strategy q={q} update={update} open={open} />
+        ) : listHome ? (
+          <div className="savedhome scroll">
+            <h1>Saved lists</h1>
+            <p>
+              Collections of practice locations. Check readiness before every
+              visit.
+            </p>
+            <ErrorLine error={lists.error} />
+            {lists.data?.map((l) => (
+              <button key={l.id} onClick={() => navigate("lists", l.id)}>
+                <Folder />
+                {l.name}
+                <small>{l.size} locations</small>
+                <ChevronRight />
+              </button>
+            ))}
+            {!lists.data?.length && (
+              <Empty message="No lists yet. Select locations in Territory or Accounts to start a list." />
+            )}
+          </div>
+        ) : (
+          <div
+            className={
+              "workspace " +
+              (territory ? "territory " : "") +
+              (mobileMap ? "mapmode " : "") +
+              (fallback ? "fallback" : "")
+            }
+          >
+            <div className="results">
+              {verification && (
+                <label className="mobilequeue">
+                  Queue
+                  <select
+                    aria-label="Verification queue"
+                    value={level}
+                    onChange={(e) => update({ readiness: e.target.value })}
+                  >
+                    {Object.entries(statuses).map(([v, label]) => (
+                      <option key={v} value={v}>
+                        {v === "HOLD" ? "Conflicting evidence" : label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {verification && (
+                <div className="tabs">
+                  {Object.entries(statuses).map(([k, label]) => (
+                    <button
+                      key={k}
+                      className={level === k ? "on" : ""}
+                      onClick={() => update({ readiness: k })}
+                    >
+                      {k === "HOLD" ? "Conflicting evidence" : label}
+                      <small>
+                        {
+                          counts.data?.items.filter((r) => r.readiness === k)
+                            .length
+                        }
+                      </small>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {list && (
+                <div className="listtitle">
+                  <h2>{current?.name}</h2>
+                  <button className="outline" onClick={() => show("rename")}>
+                    <Pencil />
+                    Rename
+                  </button>
+                  <button className="outline" onClick={() => show("delete")}>
+                    <Trash2 />
+                    Delete
+                  </button>
+                </div>
+              )}
+              <div className="toolbar">
+                <h2>
+                  {total.toLocaleString()}{" "}
+                  {q.view === "organizations" ? "organizations" : "locations"}
+                </h2>
+                {territory && (
+                  <button
+                    className="mobileToggle outline"
+                    disabled={fallback}
+                    onClick={() => switchMap(!mobileMap)}
+                  >
+                    {mobileMap ? "List" : "Map"}
+                  </button>
+                )}
+                {filterButton}
+                {territory && (
+                  <label className="sort">
+                    <ArrowDownWideNarrow />
+                    <select
+                      aria-label="Sort territory"
+                      value={q.sort || "fit"}
+                      onChange={(e) =>
+                        update({
+                          sort: e.target.value,
+                          direction: e.target.value === "name" ? "asc" : "desc",
+                        })
+                      }
+                    >
+                      <option value="fit">Fit</option>
+                      <option value="name">Name</option>
+                      <option value="confidence">Confidence</option>
+                      <option value="observed">Clinicians</option>
+                    </select>
+                  </label>
+                )}
+              </div>
+              {selected.size > 0 && (
+                <div className="bulk">
+                  <button onClick={() => pick(new Set())}>
+                    <X />
+                    Clear selection
+                  </button>
+                  {saveButton}
+                </div>
+              )}
+              <ErrorLine error={query.error || remove.error} />
+              {query.isLoading ? (
+                <Empty message="Loading locations…" />
+              ) : territory ? (
+                <>
+                  <div className="sublabel">
+                    <label>
+                      <input
+                        aria-label="Select results"
+                        type="checkbox"
+                        checked={
+                          !!rows?.length &&
+                          rows.every((r) => selected.has(r.id))
+                        }
+                        onChange={all}
+                      />
+                      {q.scope === "all"
+                        ? "All candidates"
+                        : "Eligible locations"}
+                    </label>
+                    <button
+                      onClick={() =>
+                        update({ mapped: q.mapped ? "" : "false" })
+                      }
+                    >
+                      {q.mapped
+                        ? "Show both"
+                        : total - mapped.length + " unmapped"}
+                    </button>
+                  </div>
+                  {failed && (
+                    <p className="error">
+                      Basemap unavailable. Showing list only.{" "}
+                      <button onClick={() => fail(false)}>Retry map</button>
+                    </p>
+                  )}
+                  {!mapped.length && !!rows?.length && (
+                    <p className="error">
+                      No mapped locations in these results.
+                    </p>
+                  )}
+                  <div className="cards scroll" ref={panel}>
+                    {rows?.map((r) => (
+                      <div
+                        key={r.id}
+                        data-id={r.id}
+                        className={
+                          "card " +
+                          (r.id === active || selected.has(r.id)
+                            ? "chosen "
+                            : "") +
+                          (hover === r.id ? "hover" : "")
+                        }
+                        onMouseEnter={() => highlight(r.id)}
+                        onMouseLeave={() => highlight("")}
+                      >
+                        <input
+                          type="checkbox"
+                          aria-label={"Select " + nice(r.name)}
+                          checked={selected.has(r.id)}
+                          onChange={() => toggle(r.id)}
+                        />
+                        <button
+                          className="cardtext"
+                          onClick={() => {
+                            focus(r.id);
+                            open(r);
+                          }}
+                        >
+                          <b>{nice(r.name)}</b>
+                          <span>{nice(r.address)}</span>
+                          <small>
+                            {labels[r.specialty]} · {r.target_count} of{" "}
+                            {r.observed} clinicians
+                          </small>
+                          <div className="rowline">
+                            <Status value={r.readiness} />
+                            {!r.lat && <small>Unmapped</small>}
+                          </div>
+                        </button>
+                        <div className="cardend">
+                          <Fit value={r.fit} />
+                          {r.lat && (
+                            <button
+                              title="Locate on map"
+                              aria-label={"Locate " + nice(r.name)}
+                              onClick={() => {
+                                focus(r.id);
+                                switchMap(true);
+                              }}
+                            >
+                              <MapPin />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                    {!rows?.length && !query.error && (
+                      <Empty message="No locations match these filters." />
+                    )}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <AccountsTable
+                    rows={rows || []}
+                    q={q}
+                    update={update}
+                    selected={selected}
+                    toggle={toggle}
+                    all={all}
+                    open={open}
+                    verify={verification}
+                    remove={list ? (r) => remove.mutate(r) : undefined}
+                  />
+                  <footer className="pager">
+                    <span>
+                      {total ? 1 + pageNum * 50 : 0}–
+                      {Math.min(total, 50 * (pageNum + 1))} of {total}
+                    </span>
+                    <button
+                      aria-label="Previous page"
+                      disabled={!pageNum}
+                      onClick={() =>
+                        update({ offset: String((pageNum - 1) * 50) })
+                      }
+                    >
+                      <ChevronLeft />
+                    </button>
+                    <button
+                      aria-label="Next page"
+                      disabled={50 * (pageNum + 1) >= total}
+                      onClick={() =>
+                        update({ offset: String((pageNum + 1) * 50) })
+                      }
+                    >
+                      <ChevronRight />
+                    </button>
+                  </footer>
+                </>
+              )}
+            </div>
+            {territory && !fallback && (
+              <TerritoryMap
+                rows={mapped}
+                active={active}
+                focus={(id) => {
+                  focus(id);
+                  if (id)
+                    panel.current
+                      ?.querySelector('[data-id="' + CSS.escape(id) + '"]')
+                      ?.scrollIntoView({ block: "nearest" });
+                }}
+                hover={hover}
+                highlight={(id) => {
+                  highlight(id);
+                  if (id)
+                    panel.current
+                      ?.querySelector('[data-id="' + CSS.escape(id) + '"]')
+                      ?.scrollIntoView({ block: "nearest" });
+                }}
+                selected={selected}
+                select={toggle}
+                open={open}
+                onFailure={() => {
+                  fail(true);
+                  switchMap(false);
+                }}
+              />
+            )}
+          </div>
+        )}
+      </div>
+      {detail && (
+        <AccountDetail
+          key={detail.id}
+          site={detail}
+          open={open}
+          close={() => open(null)}
+          save={() => show("one")}
+        />
+      )}
+      {modal === "filters" ? (
+        <Filters q={q} update={update} close={() => show("")} />
+      ) : (
+        modal && (
+          <ListDialog
+            mode={modal}
+            current={current}
+            lists={lists.data || []}
+            ids={
+              modal === "save"
+                ? [...selected]
+                : modal === "one" && detail
+                  ? [detail.id]
+                  : []
+            }
+            close={() => show("")}
+            done={(id) => {
+              show("");
+              pick(new Set());
+              notify(id ? "List saved" : "List deleted");
+              if (list) navigate("lists", id);
+            }}
+          />
+        )
+      )}
+      {notice && (
+        <div className="toast" role="status">
+          {notice}
+        </div>
+      )}
+    </main>
+  );
+}
+
+export default function Home() {
+  const [client] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: { staleTime: 30000, retry: 1, refetchOnWindowFocus: false },
+        },
+      }),
+  );
+  return (
+    <QueryClientProvider client={client}>
+      <Workspace />
+    </QueryClientProvider>
+  );
+}

@@ -1,0 +1,196 @@
+"""Project a read-only analytical release into a local, searchable workspace."""
+from contextlib import closing
+from pathlib import Path
+import json
+import sqlite3
+
+from .. import geocode
+from ..pipeline import connect
+from ..report import rows
+from ..source import now
+from ..intelligence.engine import evaluate, brief
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def log(db, action, entity, payload):
+    db.execute(
+        "INSERT INTO audit(created_at,action,entity,payload) VALUES(?,?,?,?)",
+        (now(), action, entity, json.dumps(payload)),
+    )
+
+
+def site_id(r):
+    return r["org_pac_id"] + "-" + r["adrs_id"]
+
+
+class Workspace:
+    def __init__(self, data, path):
+        self.path = path
+        self.runs = {}
+        self.facts = {}
+        self.geo = {}
+        self.seed = {}
+        with connect(data, True) as d:
+            self.source = json.loads(
+                d.execute("SELECT metadata FROM snapshot").fetchone()[0]
+            )
+            self.sha = self.source["sha256"]
+            for run in rows(
+                d,
+                """SELECT * FROM scoring_runs WHERE source_sha256=?
+                    QUALIFY row_number() OVER (PARTITION BY target ORDER BY created_utc DESC,run_id)=1""",
+                [self.sha],
+            ):
+                t = run["target"]
+                cfg = json.loads(run["config_json"])
+                self.runs[t] = (run["run_id"], cfg)
+                for item in json.loads(run["evidence_json"]):
+                    self.seed.setdefault(
+                        (t, item["organization_id"] + "-" + item["address_id"]), []
+                    ).append(item)
+                for raw, fit, focused, expansion, eligible in d.execute(
+                    "SELECT facts, commercial_fit,concentration_fit,expansion_fit,eligible FROM account_scores WHERE run_id=?",
+                    [run["run_id"]],
+                ).fetchall():
+                    f = json.loads(raw)
+                    self.facts[t, site_id(f)] = (f, fit, focused, expansion, eligible)
+        if len(self.runs) != 3:
+            raise RuntimeError(
+                "Run make intelligence for the current CMS snapshot first"
+            )
+        if (data / "geocodes.sqlite").exists():
+            with closing(geocode.cache(data / "geocodes.sqlite")) as g:
+                self.geo = {
+                    r["org"] + "-" + r["address_id"]: r
+                    for r in geocode.locations(g, self.sha)
+                }
+        path.parent.mkdir(exist_ok=True, parents=True)
+        with closing(self.open()) as db, db:
+            if db.execute("PRAGMA user_version").fetchone()[0] < 1:
+                db.executescript((ROOT / "migrations/001.sql").read_text())
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("DELETE FROM projection")
+            db.execute("DELETE FROM search")
+            history = {}
+            for r in db.execute(
+                "SELECT * FROM observations WHERE snapshot=? ORDER BY seq", [self.sha]
+            ):
+                history.setdefault(r["site_id"], []).extend(json.loads(r["payload"]))
+            seen = set()
+            batch = []
+            for (t, sid), (f, fit, focused, expansion, eligible) in self.facts.items():
+                account, _, _ = self.calculate(t, sid, history.get(sid, []))
+                if account["commercial_fit"] != fit or account["eligible"] != eligible:
+                    raise RuntimeError(
+                        "Scoring model differs from snapshot. Run make intelligence."
+                    )
+                address = " ".join(filter(None, (f["adr_ln_1"], f["adr_ln_2"])))
+                geo = self.geo.get(sid, {})
+                if sid not in seen:
+                    contents = " ".join(
+                        filter(
+                            None,
+                            [
+                                sid,
+                                f["facility_name"],
+                                address,
+                                f["city"],
+                                f["zip_code"],
+                                f["phone"],
+                                f["specialty_mix"],
+                            ],
+                        )
+                    )
+                    db.execute("INSERT INTO search VALUES (?,?)", (sid, contents))
+                    seen.add(sid)
+                batch.append(
+                    (
+                        sid,
+                        t,
+                        f["org_pac_id"],
+                        f["facility_name"],
+                        address,
+                        f["phone"],
+                        f["observed_clinicians"],
+                        f["target_clinicians"],
+                        account["target_share"],
+                        f["houston_sites"],
+                        fit,
+                        account["confidence"],
+                        account["coverage"],
+                        account["readiness"],
+                        account["next_action"],
+                        int(eligible),
+                        geo.get("status", "NOT_GEOCODED"),
+                        geo.get("latitude"),
+                        geo.get("longitude"),
+                        f["group_rank"],
+                        focused,
+                        expansion,
+                    )
+                )
+            db.executemany(
+                "INSERT INTO projection VALUES (" + ",".join("?" * 22) + ")", batch
+            )
+
+    def open(self):
+        db = sqlite3.connect(self.path, timeout=10, check_same_thread=False)
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA foreign_keys=ON")
+        return db
+
+    def history(self, db, sid):
+        result = []
+        for r in db.execute(
+            "SELECT * FROM observations WHERE site_id=? AND snapshot=? ORDER BY seq",
+            (sid, self.sha),
+        ):
+            result.extend(json.loads(r["payload"]))
+        return result
+
+    def calculate(self, t, sid, history):
+        f = self.facts[t, sid][0]
+        combined = [*self.seed.get((t, sid), []), *history]
+        retired = {x["supersedes"] for x in combined if x["supersedes"]}
+        current = [x for x in combined if x["evidence_id"] not in retired]
+        # An external denial of the CMS identity is material. Feed it to the
+        # existing conflict check without rewriting the source label or score.
+        if any(
+            e["evidence_type"] == "identity"
+            and e["verification_status"] in ("negative", "conflicting")
+            for e in current
+        ):
+            f = f | {"quality_flags": f["quality_flags"] + "|inconsistent_name"}
+        account, parts = evaluate(f, current, self.runs[t][1])
+        return account, parts, current
+
+    def detail(self, db, t, sid):
+        a, parts, current = self.calculate(t, sid, self.history(db, sid))
+        f = self.facts[t, sid][0]
+        return dict(
+            id=sid,
+            run_id=self.runs[t][0],
+            account=a,
+            components=parts,
+            geo=self.geo.get(sid, {}),
+            evidence=current,
+            source=self.source,
+            history=[
+                dict(r)
+                for r in db.execute(
+                    "SELECT seq,created_at,payload,new_scores,previous_scores FROM observations WHERE snapshot=? AND site_id=? ORDER BY seq DESC",
+                    [self.sha, sid],
+                )
+            ],
+            brief=brief(a, parts, current, self.runs[t][1], self.source)
+            if a["eligible"]
+            else None,
+            branches=[
+                dict(r)
+                for r in db.execute(
+                    "SELECT * FROM projection WHERE org=? AND specialty=? ORDER BY fit DESC,id",
+                    (f["org_pac_id"], t),
+                )
+            ],
+        )

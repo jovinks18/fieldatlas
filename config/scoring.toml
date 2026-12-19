@@ -1,0 +1,62 @@
+version = "2.0.0"
+# Minimum scores, inclusive. These labels only summarize scores.
+bands = {high=80, medium=65}
+[eligibility]
+min_site = 3
+max_site = 20
+min_target = 1
+
+[fit]
+preferred = [5, 14]
+expansion_cap = 6
+[scenarios.balanced]
+alignment = 35
+size = 25
+concentration = 25
+expansion = 15
+[scenarios.concentration]
+alignment = 25
+size = 15
+concentration = 50
+expansion = 10
+[scenarios.expansion]
+alignment = 25
+size = 15
+concentration = 15
+expansion = 45
+
+[confidence]
+address = 25
+public_address = 30
+telephone = 20
+identity = 25
+[policy]
+unverified = 0.5
+missing = 0.0
+conflicting = 0.0
+negative = 0.0
+suppressed = 0.75
+[readiness]
+call_requires_address = true
+visit_requires_address = true
+shared_requires_unit = true
+suppressed_requires_unit = true
+flag_roster_collision = true
+
+[specialties.orthopedic]
+label = "ORTHOPEDIC SURGERY"
+persona = "Practice administrator or orthopedic referral coordinator"
+workflows = ["scheduling an orthopedic consultation", "routing referrals with imaging records", "checking coverage before a consult", "tracking imaging authorization requests", "arranging follow-up appointments"]
+questions = ["How does a referral with outside imaging reach scheduling?", "Who checks benefits and any authorization requirements before imaging?", "How do you track patients due for follow-up?"]
+
+[specialties.gastroenterology]
+label = "GASTROENTEROLOGY"
+persona = "Endoscopy scheduling manager or practice administrator"
+workflows = ["booking procedure dates", "routing GI referrals for review", "confirming procedure benefits", "tracking procedure authorization requests", "managing surveillance recalls"]
+questions = ["How does a referral become a scheduled procedure?", "Who confirms benefits and any prior authorization requirements?", "How are patients contacted when surveillance is due?"]
+
+[specialties.cardiology]
+label = "CARDIOVASCULAR DISEASE (CARDIOLOGY)"
+persona = "Cardiology practice manager or diagnostic testing coordinator"
+workflows = ["coordinating consult and test dates", "routing cardiology referrals", "verifying diagnostic test benefits", "tracking test authorization requests", "scheduling follow-up reminders"]
+questions = ["How are consults coordinated with diagnostic testing?", "Who checks coverage and any authorization requirements for tests?", "What process tracks follow-up appointments?"]
