@@ -1,3 +1,5 @@
+import { useTavily } from "./Integrations";
+import { Candidate, SearchRow, Configure, Sources } from "./Discovery";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ExternalLink, SearchCheck, RotateCcw } from "lucide-react";
@@ -12,6 +14,16 @@ import {
   telephone,
 } from "./core";
 type Job = {
+  stage: string | null;
+  discovery_batch: string | null;
+  remaining: string | null;
+  searches: number;
+  official: number;
+  matched: number;
+  retrieved: number;
+  candidates: number;
+  estimated: number;
+  reported: number | null;
   id: string;
   site: string;
   address: string;
@@ -69,6 +81,8 @@ type Source = {
   facts: Fact[];
 };
 type Data = {
+  discovery: Candidate[];
+  queries: SearchRow[];
   account: {
     facility_name: string;
     adr_ln_1: string;
@@ -317,7 +331,11 @@ export function Research({
     ),
     [id, select] = useState(""),
     [pid, pick] = useState(""),
-    [provider, choose] = useState("manual");
+    [choice, choose] = useState(""),
+    [retrySelection, restart] = useState<ResearchSelection | null>(null);
+  const integration = useTavily();
+  const provider = choice || (integration.data?.ready ? "tavily" : "manual");
+  const target = retrySelection || selection;
   const client = useQueryClient();
   const index = useQuery({
     queryKey: ["research"],
@@ -328,7 +346,8 @@ export function Research({
   const jobs = index.data?.jobs || [],
     job = jobs.find((j) => j.id === id);
   const detail = useQuery({
-    queryKey: ["research", id, job?.status, job?.done],
+    queryKey: ["research", id, job?.status, job?.done, job?.stage],
+    refetchInterval: job && running(job) ? 1100 : false,
     enabled: !!job,
     queryFn: () => api<Data>("/research/" + id),
   });
@@ -344,14 +363,14 @@ export function Research({
   };
   const submit = useMutation({
     mutationFn: async (form: FormData) => {
-      const ids = selection.list
+      const ids = target.list
         ? (
             await api<Page>(
               "/accounts?scope=all&specialty=all&limit=5000&list_id=" +
-                selection.list,
+                target.list,
             )
           ).items.map((r) => r.id)
-        : selection.ids;
+        : target.ids;
       if (!ids.length || ids.length > 150)
         throw Error("Choose between 1 and 150 locations.");
       const urls = String(form.get("urls") || "")
@@ -359,7 +378,7 @@ export function Research({
         .filter(Boolean);
       return api<string[]>("/research", "POST", {
         ids,
-        specialty: selection.specialty,
+        specialty: target.specialty,
         category: form.get("category"),
         urls,
         provider,
@@ -391,16 +410,17 @@ export function Research({
             className="dialogbody"
             onSubmit={(e) => {
               e.preventDefault();
+              if (provider === "tavily") return;
               submit.mutate(new FormData(e.currentTarget));
             }}
           >
             <div className="rowline">
               <h2>
-                {selection.list
+                {target.list
                   ? "Research saved list"
-                  : selection.ids.length +
+                  : target.ids.length +
                     " selected location" +
-                    (selection.ids.length === 1 ? "" : "s")}
+                    (target.ids.length === 1 ? "" : "s")}
               </h2>
               <button type="button" onClick={() => show("")}>
                 View jobs
@@ -413,76 +433,92 @@ export function Research({
             <label>
               Discovery
               <select value={provider} onChange={(e) => choose(e.target.value)}>
+                <option value="tavily">Tavily · automatic discovery</option>
                 <option value="manual">Manual URLs</option>
                 <option value="brave" disabled={!index.data?.search}>
                   Brave Search{index.data?.search ? "" : " · unconfigured"}
                 </option>
               </select>
             </label>
-            <label>
-              Public URLs · up to five, applied to every selected location
-              <textarea
-                name="urls"
-                rows={3}
-                required={provider === "manual"}
-                placeholder="One https:// address per line"
-              />
-            </label>
-            <label>
-              Source category
-              <select name="category" defaultValue="Location">
-                {[
-                  "Practice",
-                  "Location",
-                  "Health system",
-                  "Government",
-                  "Directory",
-                ].map((s) => (
-                  <option key={s}>{s}</option>
-                ))}
-              </select>
-            </label>
-            <div className="two">
-              <label>
-                Request limit per location
-                <input
-                  type="number"
-                  name="limit"
-                  min={1}
-                  max={20}
-                  defaultValue={8}
-                  required
+            {provider === "tavily" ? (
+              integration.data && (
+                <Configure
+                  selection={target}
+                  info={integration.data}
+                  done={async (ids) => {
+                    await index.refetch();
+                    show(ids.length === 1 ? ids[0] : "");
+                  }}
                 />
-              </label>
-              <label>
-                USD per location · $5 total max
-                <input
-                  type="number"
-                  name="usd"
-                  min={0}
-                  max={5}
-                  step="0.001"
-                  defaultValue={0}
-                  required
-                />
-              </label>
-            </div>
-            {index.data?.model && (
-              <label className="check">
-                <input type="checkbox" name="model" />
-                Use configured model on business excerpts
-              </label>
+              )
+            ) : (
+              <>
+                <label>
+                  Public URLs · up to five, applied to every selected location
+                  <textarea
+                    name="urls"
+                    rows={3}
+                    required={provider === "manual"}
+                    placeholder="One https:// address per line"
+                  />
+                </label>
+                <label>
+                  Source category
+                  <select name="category" defaultValue="Location">
+                    {[
+                      "Practice",
+                      "Location",
+                      "Health system",
+                      "Government",
+                      "Directory",
+                    ].map((s) => (
+                      <option key={s}>{s}</option>
+                    ))}
+                  </select>
+                </label>
+                <div className="two">
+                  <label>
+                    Request limit per location
+                    <input
+                      type="number"
+                      name="limit"
+                      min={1}
+                      max={20}
+                      defaultValue={8}
+                      required
+                    />
+                  </label>
+                  <label>
+                    USD per location · $5 total max
+                    <input
+                      type="number"
+                      name="usd"
+                      min={0}
+                      max={5}
+                      step="0.001"
+                      defaultValue={0}
+                      required
+                    />
+                  </label>
+                </div>
+                {index.data?.model && (
+                  <label className="check">
+                    <input type="checkbox" name="model" />
+                    Use configured model on business excerpts
+                  </label>
+                )}
+                <label className="check">
+                  <input type="checkbox" name="permitted" required />I checked
+                  source terms and have permission for this use.
+                </label>
+                <ErrorLine error={submit.error} />
+                <button className="primary" disabled={submit.isPending}>
+                  Queue research
+                </button>
+              </>
             )}
-            <label className="check">
-              <input type="checkbox" name="permitted" required />I checked
-              source terms and have permission for this use.
-            </label>
-            <ErrorLine error={submit.error} />
-            <button className="primary" disabled={submit.isPending}>
-              Queue research
-            </button>
             {jobs
-              .filter((j) => selection.ids.includes(j.site))
+              .filter((j) => target.ids.includes(j.site))
               .slice(0, 3)
               .map((j) => (
                 <button key={j.id} type="button" onClick={() => show(j.id)}>
@@ -499,20 +535,59 @@ export function Research({
               </button>
               <strong>{nice(job.name)}</strong>
               <span>
-                {job.status} · {job.done}/{job.total} sources · {job.requests}{" "}
-                requests · ${job.cost.toFixed(3)} reserved
+                {job.stage ? nice(job.stage.replaceAll("_", " ")) : job.status}{" "}
+                · {job.done}/{job.total} sources · {job.requests} page requests
               </span>
               <button
                 className="outline"
                 disabled={update.isPending}
-                onClick={() =>
-                  update.mutate(id + (running(job) ? "/cancel" : "/retry"))
-                }
+                onClick={() => {
+                  if (job.discovery_batch && !running(job)) {
+                    restart({ ids: [job.site], specialty: job.specialty });
+                    choose("tavily");
+                    setStart(true);
+                  } else
+                    update.mutate(id + (running(job) ? "/cancel" : "/retry"));
+                }}
               >
                 <RotateCcw />
-                {running(job) ? "Cancel" : "Retry"}
+                {running(job)
+                  ? "Cancel"
+                  : job.discovery_batch
+                    ? "New search"
+                    : "Retry"}
               </button>
             </div>
+            {job.discovery_batch && (
+              <div className="discoveryProgress">
+                <Progress
+                  jobs={jobs.filter(
+                    (j) => j.discovery_batch === job.discovery_batch,
+                  )}
+                />
+                {job.remaining && JSON.parse(job.remaining).length > 0 && (
+                  <p>
+                    Remaining objectives ·{" "}
+                    {JSON.parse(job.remaining).join(", ")}
+                  </p>
+                )}
+                {detail.data && (
+                  <Sources
+                    queries={detail.data.queries}
+                    rows={detail.data.discovery}
+                    select={(source) => {
+                      const f = sources.find((s) => s.id === source)?.facts[0];
+                      if (f) {
+                        pick(f.id);
+                        document
+                          .querySelector(".researchBody")
+                          ?.scrollIntoView();
+                      }
+                    }}
+                  />
+                )}
+              </div>
+            )}
             {job.error && <p className="warn">{job.error}</p>}
             {sources
               .filter((s) => s.error)
@@ -569,6 +644,18 @@ export function Research({
                 {jobs.reduce((sum, j) => sum + j.pending, 0)} awaiting review
               </span>
             </div>
+            {jobs.some((j) => j.discovery_batch) && (
+              <div className="discoveryProgress">
+                <b>Latest discovery batch</b>
+                <Progress
+                  jobs={jobs.filter(
+                    (j) =>
+                      j.discovery_batch ===
+                      jobs.find((r) => r.discovery_batch)?.discovery_batch,
+                  )}
+                />
+              </div>
+            )}
             {!jobs.length && (
               <p className="empty">
                 Start research from a location, selection or saved list.
@@ -584,7 +671,7 @@ export function Research({
                   </small>
                 </span>
                 <span>
-                  {j.status} · {j.done}/{j.total} sources
+                  {j.stage || j.status} · {j.done}/{j.total} sources
                   <small>
                     {j.error ||
                       new Date(
@@ -604,5 +691,42 @@ export function Research({
         )}
       </div>
     </Dialog>
+  );
+}
+
+function Progress({ jobs }: { jobs: Job[] }) {
+  const total = (
+    k:
+      | "searches"
+      | "candidates"
+      | "matched"
+      | "official"
+      | "retrieved"
+      | "proposals"
+      | "conflicts"
+      | "estimated"
+      | "reported",
+  ) => jobs.reduce((sum, j) => sum + (j[k] || 0), 0);
+  const active = jobs.filter(running).length;
+  const number = (n: number, noun: string, plural = noun + "s") =>
+    n + " " + (n === 1 ? noun : plural);
+  return (
+    <div className="progressSummary">
+      <progress max={jobs.length} value={jobs.length - active} />
+      <p>
+        {jobs.length - active} processed · {active} remaining ·{" "}
+        {number(total("searches"), "search request")} ·{" "}
+        {number(total("candidates"), "result")} ·{" "}
+        {number(total("official"), "official domain candidate")} ·{" "}
+        {number(total("matched"), "branch match", "branch matches")} ·{" "}
+        {number(total("retrieved"), "page")}
+      </p>
+      <small>
+        {total("proposals")} proposals · {total("conflicts")} flags ·{" "}
+        {total("estimated")} estimated credits ·{" "}
+        {jobs.some((r) => r.reported !== null) ? total("reported") : "Unknown"}{" "}
+        reported · {jobs.filter((j) => j.error).length} errors
+      </small>
+    </div>
   );
 }

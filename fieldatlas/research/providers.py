@@ -30,7 +30,7 @@ class Failure(Exception):
 
 
 def validate(url):
-    if len(url) > 2048 or re.search(r"[\s\\\x00-\x1f]", url):
+    if len(url) > 2048 or re.search(r"[\s\\\x00-\x1f]|tvly-", unquote(url), re.I):
         raise Failure("unsafe_url")
     try:
         u = urlsplit(url)
@@ -107,6 +107,7 @@ class Budget:
     tokens: int = 0
     failed: int = 0
     cancelled: Callable[[], bool] | None = None
+    redirect_guard: Callable[[str], None] | None = None
 
     def take(self, price=0):
         if self.cancelled and self.cancelled():
@@ -241,7 +242,11 @@ class PublicPages:
         )
 
     def get(self, url, budget):
+        visited = set()
         for _ in range(5):
+            if url in visited:
+                raise Failure("redirect_loop")
+            visited.add(url)
             u = validate(url)
             delay = self.permit(u, budget)
             self.next[u.hostname] = max(
@@ -255,6 +260,8 @@ class PublicPages:
                     "www."
                 ) or (u.scheme == "https" and v.scheme != "https"):
                     raise Failure("unapproved_redirect")
+                if budget.redirect_guard:
+                    budget.redirect_guard(dest)
                 url = dest
                 continue
             if code != 200:

@@ -1,5 +1,68 @@
 # Fieldatlas · Houston office research
 
+## Milestone 5A · Integrations and automatic website discovery
+
+[Delivery report](MILESTONE_5A.md) · [Implementation plan](MILESTONE_5A_PLAN.md) · [Settings](http://127.0.0.1:3000/?page=settings)
+
+Use Python 3.11, Node and Chrome as described below. The existing workspace already has its CMS data. For an empty checkout, follow the data setup under Milestone 3 first, including intelligence and geocoding. Stop local services with Ctrl+C before upgrading, building, running browser tests or using a maintenance command. Keep a backup of data/workspace.sqlite with the services stopped. Schema upgrades apply on opening the workspace.
+
+```sh
+cd /Users/jovin/Desktop/fieldatlas
+make setup
+make web-setup
+make integrations
+make dev
+```
+
+1. Obtain a key in the [Tavily dashboard](https://app.tavily.com/). For best cost control use a dedicated key, set a provider limit and leave overages off. Keep the key out of chat, source files, terminal arguments, browser storage and NEXT_PUBLIC variables.
+2. In **Settings → Integrations**, select **Connect Tavily** on Macs with Keychain access and save the key. The backend checks the environment first. If Keychain is unavailable, use the zsh commands below instead. The example environment file documents the names. Fieldatlas does not read it automatically.
+3. Select **Test connection**. This checks [usage](https://docs.tavily.com/documentation/api-reference/endpoint/usage) with zero estimated search credits. Discovery requires an enabled, validated connection and a positive allowance checked within 24 hours. Retest when it expires. Unknown allowance blocks search.
+4. Save your budget and depth in Settings. Limits include retries. Start with Quick for one account. In Accounts or Territory select locations, choose **Research accounts**, select Tavily, objectives and the per-location limit. Check the maximum cost, authorize and start. No URLs are needed. Manual URLs remain available without a provider.
+5. Reopen **Research** for job progress, search history, provider rank, site scores, source links and excerpts. Account details also show discovery history. Flag or reject incorrect sources. Preview individual decisions before confirming. Only eligible checks affect intelligence. Use **New search** and **Refresh sources** when fresh results are needed.
+6. **Emergency stop** cancels pending discovery and blocks new requests. An in-flight operation can finish. **Disable** retains credentials. **Remove key** deletes the Keychain entry. For an environment key stop services, run `unset TAVILY_API_KEY`, remove any shell startup export and restart. Revoke compromised keys in Tavily.
+
+Alternative setup in zsh with input hidden, in the same terminal as the API process
+
+```zsh
+read -rs 'TAVILY_API_KEY?Tavily API key: '
+export TAVILY_API_KEY
+make tavily-check
+make dev
+```
+
+### Optional blind evaluation and diagnostics
+
+Stop the app first. The following status and report commands perform no searches. The last two explicitly call the usage endpoint when a credential is present.
+
+```sh
+make integrations
+make provider-usage
+make discovery-report
+make tavily-check
+make test-tavily-live
+```
+
+**Only run the following pilot with permission to spend up to 60 basic search credits** plus one usage check. Maximum pay-as-you-go equivalent is $0.48 at [documented pricing](https://docs.tavily.com/documentation/api-credits). The command considers plan allowance only. It selects 15 distinct organizations across three specialties and refuses a second blind batch for this snapshot. Check local budgets and current site permissions first.
+
+```sh
+make discovery-pilot
+make discovery-report
+make provider-usage
+make dev
+```
+
+The [local report](outputs/discovery/report.json) separates unexecuted plans, historical manual pages and live traces. With no key, skip the pilot. For 401 check the credential source and rotate the key. For 429 wait for the cooldown and retest. For 432/433 check plan and key limits. For timeouts or partial results inspect prior queries and usage before retrying. A blocked page stays unresolved. Never bypass access restrictions. Keep one API process running at a time. Interrupted active jobs preserve partial results and require an explicit new search. Queued jobs on the same release resume at startup.
+
+### Engineering checks
+
+```sh
+make test
+make test-e2e
+make build
+```
+
+The browser suite uses a temporary SQLite workspace and a cached public-page fixture. Ordinary tests do not spend Tavily credits. The build runs strict TypeScript checks and production compilation. To add a search provider, implement SearchProvider in fieldatlas/integrations/base.py, translate its contracts in a dedicated adapter, register it with versioned pricing and add credential isolation, settings, ledger routing and contract tests before exposing it. Reuse the discovery worker and human review path.
+
 ## Milestone 4 · Account research and territory quality
 
 [Delivery report](MILESTONE_4.md) · [Implementation plan](MILESTONE_4_PLAN.md) · [Research source manifest](config/research_sources.json)

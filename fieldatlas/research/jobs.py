@@ -24,12 +24,13 @@ def enqueue(db, ws, site, specialty, options, batch=None):
     return job
 
 
-def acquire(db, ws, batches=False):
+def acquire(db, ws, batches=False, discovery_batch=None):
     with db:
         db.execute("BEGIN IMMEDIATE")
         job = db.execute(
-            "SELECT * FROM research_jobs WHERE status='QUEUED' AND snapshot=? AND (NOT ? OR batch IS NOT NULL) ORDER BY created LIMIT 1",
-            [ws.sha, batches],
+            """SELECT * FROM research_jobs WHERE status='QUEUED' AND snapshot=? AND (NOT ? OR batch IS NOT NULL)
+            AND (? IS NULL OR id IN(SELECT job FROM discovery_runs WHERE batch=?)) ORDER BY created LIMIT 1""",
+            [ws.sha, batches, discovery_batch, discovery_batch],
         ).fetchone()
         if job:
             db.execute(
@@ -41,6 +42,14 @@ def acquire(db, ws, batches=False):
 
 def reset(db, sha):
     with db:
+        db.execute(
+            "UPDATE discovery_runs SET stage='PARTIAL',updated=? WHERE job IN (SELECT id FROM research_jobs WHERE status='RUNNING')",
+            [now()],
+        )
+        db.execute(
+            "UPDATE discovery_runs SET stage='CANCELLED',updated=? WHERE job IN (SELECT id FROM research_jobs WHERE status='QUEUED' AND snapshot<>?)",
+            [now(), sha],
+        )
         db.execute(
             """UPDATE research_jobs SET status='PARTIAL',error='Interrupted. Review retained results and retry.',finished=?
                       WHERE status='RUNNING'""",
@@ -60,6 +69,10 @@ def cancel(db, job):
         [now(), job],
     ).rowcount
     if changed:
+        db.execute(
+            "UPDATE discovery_runs SET stage='CANCELLED',updated=? WHERE job=?",
+            [now(), job],
+        )
         log(db, "cancel", job, {})
     return changed
 
@@ -75,15 +88,17 @@ def error(ex):
     return str(ex) if isinstance(ex, Failure) else type(ex).__name__
 
 
-def retrieve(db, client, url, budget):
+def retrieve(db, client, url, budget, refresh=False, extracting=None):
     validate(url)
     entry = db.execute(
         "SELECT payload FROM research_cache WHERE url=? AND expires>?",
         [url, time.time()],
     ).fetchone()
-    if entry:
+    if entry and not refresh:
         return json.loads(entry[0]), True
     dest, body = client.get(url, budget)
+    if extracting:
+        extracting()
     page = extract(dest, body)
     with db:
         db.execute(
@@ -93,9 +108,52 @@ def retrieve(db, client, url, budget):
     return page, False
 
 
+def store_page(db, jid, url, category, page, match, err, cached, budget):
+    sid = uuid4().hex
+    facts = page.pop("facts") if page and match else []
+    db.execute(
+        "INSERT INTO research_sources VALUES(?,?,?,?,?,?,?,?)",
+        [
+            sid,
+            jid,
+            url,
+            category,
+            json.dumps(page if match else None),
+            json.dumps(match),
+            err,
+            cached,
+        ],
+    )
+    for f in facts:
+        db.execute(
+            "INSERT INTO proposals VALUES (?,?,?,?,?,?,?,?,?,?)",
+            [
+                uuid4().hex,
+                sid,
+                f["field"],
+                f["value"],
+                f["excerpt"],
+                f["method"],
+                json.dumps(f["signal"]),
+                f["conflict"],
+                f["check_type"],
+                f["verdict"],
+            ],
+        )
+    db.execute(
+        "UPDATE research_jobs SET done=done+1,requests=?,failed=?,cost=?,tokens=? WHERE id=?",
+        [budget.requests, budget.failed, budget.cost, budget.tokens, jid],
+    )
+    return sid
+
+
 def run(ws, db, client, job):
     jid = job["id"]
     opts = json.loads(job["options"])
+    if opts["provider"] == "tavily":
+        from ..discovery.orchestrator import run_discovery
+
+        return run_discovery(ws, db, client, job, opts)
     budget = Budget(opts["limit"], opts["usd"])
     budget.cancelled = lambda: not active(db, jid)
     started = time.monotonic()
@@ -153,41 +211,7 @@ def run(ws, db, client, job):
                 db.execute("BEGIN IMMEDIATE")
                 if not active(db, jid):
                     break
-                sid = uuid4().hex
-                facts = page.pop("facts") if page and match else []
-                db.execute(
-                    "INSERT INTO research_sources VALUES(?,?,?,?,?,?,?,?)",
-                    [
-                        sid,
-                        jid,
-                        url,
-                        category,
-                        json.dumps(page if match else None),
-                        json.dumps(match),
-                        err,
-                        cached,
-                    ],
-                )
-                for f in facts:
-                    db.execute(
-                        "INSERT INTO proposals VALUES (?,?,?,?,?,?,?,?,?,?)",
-                        [
-                            uuid4().hex,
-                            sid,
-                            f["field"],
-                            f["value"],
-                            f["excerpt"],
-                            f["method"],
-                            json.dumps(f["signal"]),
-                            f["conflict"],
-                            f["check_type"],
-                            f["verdict"],
-                        ],
-                    )
-                db.execute(
-                    "UPDATE research_jobs SET done=done+1,requests=?,failed=?,cost=?,tokens=? WHERE id=?",
-                    [budget.requests, budget.failed, budget.cost, budget.tokens, jid],
-                )
+                store_page(db, jid, url, category, page, match, err, cached, budget)
     except Exception as ex:
         failures.append(error(ex))
     status = ("PARTIAL" if good else "FAILED") if failures else "COMPLETED"
@@ -235,12 +259,20 @@ def summary(db, sha):
     return [
         dict(r)
         for r in db.execute(
-            """SELECT j.*,a.name,a.address,
+            """SELECT j.*,a.name,a.address,d.stage,d.batch discovery_batch,d.remaining,d.domain,
+       (SELECT count(*) FROM provider_usage WHERE job=j.id AND NOT cached) searches,
+       (SELECT sum(actual) FROM provider_usage WHERE job=j.id) reported,
+       (SELECT coalesce(sum(estimated),0) FROM provider_usage WHERE job=j.id) estimated,
+       (SELECT count(*) FROM discovery_results dr JOIN discovery_queries dq ON dr.query_id=dq.id WHERE dq.job=j.id) candidates,
+       (SELECT count(distinct domain) FROM discovery_results dr WHERE classification LIKE 'OFFICIAL_%' AND query_id IN(SELECT id FROM discovery_queries WHERE job=j.id)) official,
+       (SELECT count(*) FROM discovery_results dr JOIN discovery_queries dq ON dr.query_id=dq.id
+          WHERE dq.job=j.id AND json_extract(dr.assessment,'$.outcome')='CONFIRMED_BRANCH') matched,
+       (SELECT count(*) FROM research_sources rs WHERE rs.job=j.id AND rs.metadata!='null') retrieved,
        count(p.id) proposals,count(p.conflict) conflicts,count(distinct s.id) sources,
        count(p.id) FILTER(WHERE NOT EXISTS (SELECT 1 FROM research_reviews r WHERE r.proposal=p.id
                  AND decision IN ('ACCEPT','REJECT'))) pending
        FROM research_jobs j JOIN projection a ON a.id=j.site AND a.specialty=j.specialty
-       LEFT JOIN research_sources s ON j.id=s.job LEFT JOIN proposals p ON p.source=s.id
+       LEFT JOIN discovery_runs d ON d.job=j.id LEFT JOIN research_sources s ON j.id=s.job LEFT JOIN proposals p ON p.source=s.id
        WHERE j.snapshot=? GROUP BY j.id ORDER BY j.created DESC""",
             [sha],
         )

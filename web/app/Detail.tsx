@@ -1,3 +1,4 @@
+import { History } from "./Discovery";
 import { useState, FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -327,6 +328,7 @@ export function AccountDetail({
                 </small>
               )}
             </div>
+            <History site={r.id} research={research} />
             <h3>Observed facts</h3>
             {d.account.review_guidance.length > 0 && (
               <section className="researchBox">

@@ -3,10 +3,11 @@ import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-const state = path.join(
-  tmpdir(),
-  "fieldatlas-test-" + randomUUID() + ".sqlite",
-);
+const state =
+  process.env.FIELDATLAS_BROWSER_STATE ||
+  path.join(tmpdir(), "fieldatlas-test-" + randomUUID() + ".sqlite");
+process.env.FIELDATLAS_BROWSER_STATE = state;
+process.env.FIELDATLAS_BROWSER_MARKER = state + ".connected";
 export default defineConfig({
   testDir: "tests",
   workers: 1,
@@ -22,7 +23,11 @@ export default defineConfig({
   webServer: [
     {
       command: "cd .. && PYTHONPATH=. .venv/bin/python tests/browser_server.py",
-      env: { FIELDATLAS_STATE: state },
+      env: {
+        FIELDATLAS_STATE: state,
+        TAVILY_API_KEY: "",
+        FIELDATLAS_NO_KEYCHAIN: "1",
+      },
       url: "http://127.0.0.1:8011/api/v1/health",
       reuseExistingServer: false,
     },

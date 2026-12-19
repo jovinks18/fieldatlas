@@ -292,3 +292,105 @@ test("research, compare and review a cached public branch with isolated state", 
       .evaluate((e) => e.scrollWidth <= e.clientWidth),
   ).resolves.toBeTruthy();
 });
+
+import { writeFileSync, unlinkSync } from "node:fs";
+test("integration settings, missing credential and offline discovery review", async ({
+  page,
+}) => {
+  const marker = process.env.FIELDATLAS_BROWSER_MARKER!;
+  await page.goto("/?page=accounts");
+  await nav(page, "Settings");
+  await expect(page.locator(".connection")).toContainText("Not Configured");
+  await expect(
+    page.getByRole("button", { name: "Test connection" }),
+  ).toBeDisabled();
+  await shot(page, "integrations-missing");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await shot(page, "integrations-mobile");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  writeFileSync(marker, "offline", { flag: "wx" });
+  try {
+    await page.reload();
+    await expect(page.locator(".connection")).toHaveText("Connected");
+    await shot(page, "integrations-fixture");
+    await page.getByLabel("Daily credits", { exact: true }).fill("0");
+    await page.getByText("Save settings").click();
+    await expect(page.getByRole("status")).toContainText("Settings saved");
+    const selectSite = async () => {
+      await page.goto(
+        "/?page=accounts&specialty=gastroenterology&q=10950+Resource",
+      );
+      await page.locator("tbody input").first().check();
+      await page.locator(".bulk").getByText("Research accounts").click();
+      await expect(
+        page.getByRole("combobox", { name: "Discovery", exact: true }),
+      ).toHaveValue("tavily");
+    };
+    await selectSite();
+    await expect(page.getByText(/Maximum exceeds/)).toBeVisible();
+    await expect(page.getByText("Start research")).toBeDisabled();
+    await shot(page, "discovery-budget");
+    await page.goto("/?page=settings");
+    await page.getByLabel("Daily credits", { exact: true }).fill("60");
+    await page.getByText("Save settings").click();
+    await expect(page.getByRole("status")).toContainText("Settings saved");
+    await selectSite();
+    await expect(page.locator(".estimate")).toContainText("$0.032");
+    await page
+      .getByRole("combobox", { name: "Research depth" })
+      .selectOption("QUICK");
+    await expect(page.locator(".estimate")).toContainText("$0.016");
+    for (const label of [
+      "Business telephone",
+      "Appointment channels",
+      "Referral workflows",
+      "Insurance workflows",
+    ])
+      await page.getByLabel(label, { exact: true }).uncheck();
+    await page.getByLabel(/I authorize/).check();
+    await shot(page, "discovery-configuration");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await shot(page, "discovery-mobile");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.getByText("Start research").click();
+    await expect(page.locator(".progressSummary")).toContainText("1 processed");
+    await expect(page.locator(".candidate").first()).toContainText(
+      "cls.health",
+    );
+    await page.locator(".candidate summary").first().click();
+    await shot(page, "discovery-source");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await shot(page, "discovery-source-mobile");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.locator(".candidate").getByText("Flag source").click();
+    await expect(page.locator(".candidate summary")).toContainText("FLAG");
+    await page
+      .getByLabel("Business notes")
+      .fill("Isolated check of the public branch address.");
+    await page.getByText("Preview decision").click();
+    await expect(page.getByText("Review impact")).toBeVisible();
+    await page.getByText("Confirm decision").click();
+    await expect(page.locator(".eyebrow").last()).toContainText("ACCEPT");
+    await page.reload();
+    await page.locator(".namelink").first().click();
+    await expect(page.getByText("Discovery sources")).toBeVisible();
+    const history = page
+      .locator("section")
+      .filter({ has: page.getByRole("heading", { name: "Discovery sources" }) })
+      .last();
+    await history.locator("summary").first().click();
+    await history.locator(".candidate summary").first().click();
+    await expect(history.getByText(/Human-approved/)).toBeVisible();
+    await history.getByText(/Human-approved/).scrollIntoViewIfNeeded();
+    await shot(page, "discovery-history");
+    await page.goto("/?page=settings");
+    await page.getByRole("button", { name: "Test connection" }).click();
+    await expect(page.locator(".connection")).toHaveText("Invalid Credentials");
+    await shot(page, "integrations-error");
+  } finally {
+    unlinkSync(marker);
+  }
+});

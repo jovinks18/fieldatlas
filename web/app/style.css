@@ -1609,3 +1609,193 @@ dialog:has(.research > form) {
     padding: 14px;
   }
 }
+
+/* Provider settings and discovery */
+.settingsPage {
+  flex: 1;
+  min-height: 0;
+  background: var(--bg);
+  overflow: auto;
+}
+.settingsContent {
+  max-width: 940px;
+  margin: 0 auto;
+  padding: 32px 28px 65px;
+}
+.settingsPage small,
+.settingsPage .minor,
+.settingsPage p,
+.progressSummary small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.settingsPage h1 {
+  margin: 5px 0;
+}
+.settingsBlock {
+  display: grid;
+  gap: 17px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 21px 23px;
+  margin-top: 19px;
+}
+.settingsHead,
+.usageRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.settingMark {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: var(--tint);
+  color: var(--blue);
+  margin-right: 3px;
+}
+.settingMark svg {
+  width: 20px;
+  height: 20px;
+}
+.settingGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 22px;
+  align-items: center;
+}
+.settingGrid b {
+  display: block;
+  margin-top: 3px;
+}
+.settingGrid label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  font-weight: 500;
+}
+.settingsBlock details,
+.usageRow {
+  border-top: 1px solid var(--line);
+  padding-top: 13px;
+}
+.settingsBlock details .settingGrid {
+  padding-top: 12px;
+}
+.settingsPage summary,
+.candidate summary,
+.detail summary {
+  cursor: pointer;
+  font-weight: 550;
+}
+.connection {
+  padding: 5px 9px;
+  background: #f3f5f8;
+  color: #455165;
+  border-radius: 5px;
+  font-weight: 550;
+}
+.connection.ok {
+  color: #087364;
+  background: #e7f7f3;
+}
+.settingsPage .stopButton {
+  margin-left: auto;
+  color: #a63346;
+}
+.settingsPage .setupNote,
+.estimate {
+  padding: 13px 15px;
+  border-radius: 6px;
+  background: var(--bg);
+  line-height: 1.65;
+}
+.setupNote a {
+  font-weight: 550;
+}
+.dialogbody .autoResearch {
+  display: grid;
+  gap: 12px;
+}
+.goals,
+.rating {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.estimate {
+  border: 1px solid #d6e3ff;
+  background: #f3f7ff;
+}
+.estimate div {
+  margin-top: 9px;
+  color: #22488d;
+}
+.estimate p {
+  margin: 0;
+}
+.estimate small {
+  margin-top: 6px;
+}
+.discoveryProgress {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.progressSummary {
+  display: grid;
+  gap: 5px;
+}
+.progressSummary progress {
+  height: 7px;
+  accent-color: var(--blue);
+  width: 100%;
+}
+.sourceReview {
+  overflow-wrap: anywhere;
+}
+.sourceReview details,
+.detail details {
+  margin: 10px 0;
+  border-top: 1px solid var(--line);
+  padding-top: 9px;
+}
+.sourceReview details > * + * {
+  margin-top: 6px;
+}
+.rating {
+  color: var(--muted);
+  background: var(--bg);
+  padding: 9px;
+}
+@media (max-width: 670px) {
+  .settingsContent {
+    padding: 16px 10px 45px;
+  }
+  .settingsBlock {
+    padding: 15px;
+    gap: 14px;
+  }
+  .settingGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .settingsPage .stopButton {
+    margin-left: 0;
+  }
+  .settingsPage .settingsHead,
+  .settingsPage .rowline {
+    align-items: flex-start;
+  }
+  .goals {
+    grid-template-columns: 1fr;
+  }
+  .autoResearch .two {
+    grid-template-columns: 1fr;
+  }
+}

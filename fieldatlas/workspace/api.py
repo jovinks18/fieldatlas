@@ -11,6 +11,9 @@ from uuid import uuid4
 
 from fastapi import APIRouter, FastAPI, HTTPException, Query, Response
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from fastapi.exceptions import RequestValidationError
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from ..source import now
@@ -242,6 +245,7 @@ def remove(lid: str, sid: str, db: DB) -> dict:
 
 
 def create_app(data=None, path=None):
+    from ..integrations.api import router as integrations
     from ..research.api import router as research
     from ..research.jobs import reset, worker
 
@@ -265,11 +269,43 @@ def create_app(data=None, path=None):
             task.join(timeout=2)
 
     app = FastAPI(title="Fieldatlas", version="1.0.0", lifespan=lifespan)
+
+    @app.exception_handler(RequestValidationError)
+    async def safe_validation(req, exc):
+        if req.url.path.startswith(("/api/v1/integrations", "/api/v1/discovery")):
+            return JSONResponse(
+                {
+                    "detail": "Invalid configuration or selection. Check field values and limits."
+                },
+                status_code=422,
+            )
+        return await request_validation_exception_handler(req, exc)
+
+    @app.middleware("http")
+    async def origin_guard(req, call_next):
+        origin = req.headers.get("origin")
+        if (
+            req.method not in ("GET", "HEAD")
+            and origin
+            and origin
+            not in {
+                f"http://{host}:{port}"
+                for host in ("127.0.0.1", "localhost")
+                for port in (3000, 3011, 8000, 8011)
+            }
+        ):
+            return Response(status_code=403)
+        response = await call_next(req)
+        if req.url.path.startswith("/api/"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
     app.add_middleware(
         TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"]
     )
     app.include_router(router)
     app.include_router(research)
+    app.include_router(integrations)
     return app
 
 

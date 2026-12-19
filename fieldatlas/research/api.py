@@ -14,6 +14,7 @@ from ..source import now
 from . import jobs
 from .providers import validate, Failure
 from .extract import phone
+from ..discovery import service
 
 router = APIRouter(prefix="/api/v1/research")
 
@@ -124,6 +125,8 @@ def inspect(jid: str, db: DB, ws: WS) -> dict:
         existing=d["evidence"],
         revision=d["history"][0]["seq"] if d["history"] else 0,
         sources=jobs.source_details(db, jid),
+        discovery=service.trace(db, jid),
+        queries=service.queries_for(db, jid),
     )
 
 
@@ -137,6 +140,11 @@ def cancel(jid: str, db: DB, ws: WS) -> dict:
 @router.post("/{jid}/retry")
 def retry(jid: str, db: DB, ws: WS) -> dict:
     j = find(db, ws, jid)
+    check(
+        json.loads(j["options"])["provider"] != "tavily",
+        "Preview the discovery budget before starting a new search.",
+        409,
+    )
     return {"id": queue(db, ws, j["site"], j["specialty"], json.loads(j["options"]))}
 
 
@@ -151,6 +159,16 @@ def decide(
         [pid, jid],
     ).fetchone()
     check(p, "Unknown proposal")
+    if body.action == "ACCEPT":
+        check(
+            not db.execute(
+                """SELECT 1 FROM discovery_reviews v JOIN discovery_results r ON v.result=r.id
+          WHERE r.source=? AND v.decision='REJECT'""",
+                [p["source"]],
+            ).fetchone(),
+            "Source rejected. Review a different source.",
+            409,
+        )
     previous = db.execute(
         "SELECT seq,decision FROM research_reviews WHERE proposal=? ORDER BY seq DESC LIMIT 1",
         [pid],
@@ -217,4 +235,10 @@ def decide(
             ],
         )
         log(db, "review", pid, body.model_dump())
+        db.execute(
+            """UPDATE discovery_runs SET stage='COMPLETED',updated=? WHERE job=? AND stage='AWAITING_REVIEW'
+          AND NOT EXISTS(SELECT 1 FROM proposals p JOIN research_sources s ON p.source=s.id WHERE s.job=?
+          AND NOT EXISTS(SELECT 1 FROM research_reviews v WHERE v.proposal=p.id AND v.decision IN ('ACCEPT','REJECT')))""",
+            [now(), jid, jid],
+        )
     return result

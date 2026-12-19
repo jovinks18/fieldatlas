@@ -23,7 +23,10 @@ def main():
             ],
             ["npm", "--prefix", "web", "run", "dev"],
         ]:
-            children.append(subprocess.Popen(cmd, start_new_session=True))
+            env = os.environ.copy()
+            if cmd[0] == "npm":
+                env.pop("TAVILY_API_KEY", None)
+            children.append(subprocess.Popen(cmd, start_new_session=True, env=env))
         while all(c.poll() is None for c in children):
             time.sleep(0.5)
     except KeyboardInterrupt:

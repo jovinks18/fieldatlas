@@ -5,6 +5,11 @@ import sqlite3
 import tempfile
 import time
 import json
+import hashlib
+from fieldatlas.integrations import credentials, registry
+from fieldatlas.integrations.base import Search, Result, ProviderError
+from fieldatlas.discovery.classify import queries
+from fieldatlas.research.providers import EXCLUDED
 import uvicorn
 
 from fieldatlas.research.extract import extract
@@ -38,6 +43,68 @@ if __name__ == "__main__":
                 url,
                 time.time() + 3600,
                 cached[0] if cached else json.dumps(extract(url, fallback)),
+            ],
+        )
+    # Fixtures only. Exercise the SQLite cache path, never a successful provider call.
+    marker = Path(str(dest) + ".connected")
+    offline = credentials.Credential(
+        "offline-browser-fixture", "Isolated test fixture", False
+    )
+    credentials.read = (
+        lambda: offline
+        if marker.exists()
+        else credentials.Credential("", "None", False)
+    )
+    credentials.write = lambda value: False
+
+    class BlockNetwork:
+        def __init__(self, *args):
+            pass
+
+        def validate_connection(self):
+            raise ProviderError("INVALID_CREDENTIALS", 401)
+
+        def estimate_usage(self, spec):
+            return 1
+
+        def search(self, spec):
+            raise ProviderError("INVALID_CREDENTIALS", 401)
+
+    registry.PROVIDERS["tavily"] = BlockNetwork
+    with ws.open() as db:
+        db.execute(
+            "UPDATE integration_settings SET credential_id=?,status='CONNECTED',balance=75,balance_time=?",
+            [offline.identity, time.time()],
+        )
+        source = "https://cls.health/locations/gastroenterology-southeast-houston"
+        site = db.execute(
+            "SELECT id FROM projection WHERE specialty='gastroenterology' AND address like '10950 RESOURCE%' AND eligible"
+        ).fetchone()[0]
+        name = "Gastroenterologist in Southeast Houston | CLS Health"
+        street = "10950 Resource Parkway Suite A Houston TX 77089"
+        page = extract(
+            source,
+            f"<title>{name}</title><address>{street}</address><p>Book an appointment</p>".encode(),
+        )
+        db.execute(
+            "INSERT INTO research_cache VALUES(?,?,?)",
+            [source, time.time() + 3600, json.dumps(page)],
+        )
+        text = next(queries(ws.facts["gastroenterology", site][0]))[1]
+        spec = Search(query=text, exclude=list(EXCLUDED))
+        cachekey = hashlib.sha256(spec.model_dump_json().encode()).hexdigest()
+        db.execute(
+            "INSERT INTO discovery_cache VALUES(?,?,?)",
+            [
+                cachekey,
+                time.time() + 3600,
+                json.dumps(
+                    [
+                        Result(
+                            title=name, url=source, rank=1, excerpt=street
+                        ).model_dump()
+                    ]
+                ),
             ],
         )
     uvicorn.run("fieldatlas.workspace.api:app", host="127.0.0.1", port=8011)

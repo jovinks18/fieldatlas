@@ -53,3 +53,18 @@ research-pilot:
 	$(PY) -m fieldatlas.research pilot
 research-report:
 	$(PY) -m fieldatlas.research report
+
+.PHONY: integrations tavily-check discovery-pilot discovery-report provider-usage test-tavily-live
+integrations:
+	$(PY) -m fieldatlas.discovery settings
+tavily-check:
+	$(PY) -m fieldatlas.discovery check
+discovery-pilot:
+	$(PY) -m fieldatlas.discovery pilot
+discovery-report:
+	$(PY) -m fieldatlas.discovery report
+provider-usage:
+	$(PY) -m fieldatlas.discovery usage
+test-tavily-live:
+	@echo "Opt-in Tavily usage validation only, estimated 0 search credits"
+	FIELDATLAS_TAVILY_LIVE=1 $(PY) -m pytest -q tests/test_discovery.py -k live_validation

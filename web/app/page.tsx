@@ -27,6 +27,7 @@ import {
   Plus,
   Search,
   SearchCheck,
+  Settings,
   SlidersHorizontal,
   Table2,
   Trash2,
@@ -52,6 +53,7 @@ import {
 import { AccountsTable, Strategy } from "./Workspaces";
 import { AccountDetail } from "./Detail";
 import type { ResearchSelection } from "./Research";
+const Integrations = dynamic(() => import("./Integrations"));
 const Research = dynamic(() => import("./Research").then((m) => m.Research), {
   ssr: false,
 });
@@ -62,6 +64,7 @@ const nav = [
   ["verification", "Verification", ClipboardCheck],
   ["strategy", "Strategy", ChartNoAxesCombined],
   ["lists", "Saved lists", Bookmark],
+  ["settings", "Settings", Settings],
 ] as const;
 const fields = [
   "min_fit",
@@ -411,7 +414,11 @@ function Workspace() {
     pageNum = Math.floor(+(q.offset || 0) / 50);
   const query = useQuery({
     queryKey: ["sites", territory, qs],
-    enabled: loaded && page !== "strategy" && (!list || !!q.list_id),
+    enabled:
+      loaded &&
+      page !== "settings" &&
+      page !== "strategy" &&
+      (!list || !!q.list_id),
     queryFn: () => api<Page>((territory ? "/map" : "/accounts") + "?" + qs),
   });
   const rows = query.data?.items,
@@ -581,59 +588,67 @@ function Workspace() {
             <Menu />
           </button>
           <h2>{nav.find((n) => n[0] === page)?.[1]}</h2>
-          <span className="market">
-            <MapPin />
-            Houston, TX
-          </span>
-          <select
-            className="specialty"
-            aria-label="Specialty"
-            value={q.specialty || "orthopedic"}
-            onChange={(e) => update({ specialty: e.target.value })}
-          >
-            {Object.entries(labels)
-              .filter(([k]) => page !== "strategy" || k !== "all")
-              .map(([k, v]) => (
-                <option value={k} key={k}>
-                  {v}
-                </option>
-              ))}
-          </select>
-          <small className="release">CMS · {health.data?.release}</small>
-          <div className="flex-1" />
-          {page !== "strategy" && !listHome && (
-            <label className="search">
-              <Search />
-              <input
-                ref={search}
-                type="search"
-                aria-label="Search accounts"
-                placeholder="Search accounts or addresses"
-                value={text}
-                onChange={(e) => change(e.target.value)}
-              />
-              <kbd>⌘ K</kbd>
-            </label>
-          )}
-          {listHome ? (
-            <button className="primary" onClick={() => show("new")}>
-              <Plus />
-              New list
-            </button>
+          {page === "settings" ? (
+            <span className="market">Integrations</span>
           ) : (
-            page !== "strategy" && (
-              <a
-                className="outline export"
-                title="Export filtered CSV"
-                href={base + "/export.csv?" + qs}
+            <>
+              <span className="market">
+                <MapPin />
+                Houston, TX
+              </span>
+              <select
+                className="specialty"
+                aria-label="Specialty"
+                value={q.specialty || "orthopedic"}
+                onChange={(e) => update({ specialty: e.target.value })}
               >
-                <Download />
-                <span>Export</span>
-              </a>
-            )
+                {Object.entries(labels)
+                  .filter(([k]) => page !== "strategy" || k !== "all")
+                  .map(([k, v]) => (
+                    <option value={k} key={k}>
+                      {v}
+                    </option>
+                  ))}
+              </select>
+              <small className="release">CMS · {health.data?.release}</small>
+              <div className="flex-1" />
+              {page !== "strategy" && !listHome && (
+                <label className="search">
+                  <Search />
+                  <input
+                    ref={search}
+                    type="search"
+                    aria-label="Search accounts"
+                    placeholder="Search accounts or addresses"
+                    value={text}
+                    onChange={(e) => change(e.target.value)}
+                  />
+                  <kbd>⌘ K</kbd>
+                </label>
+              )}
+              {listHome ? (
+                <button className="primary" onClick={() => show("new")}>
+                  <Plus />
+                  New list
+                </button>
+              ) : (
+                page !== "strategy" && (
+                  <a
+                    className="outline export"
+                    title="Export filtered CSV"
+                    href={base + "/export.csv?" + qs}
+                  >
+                    <Download />
+                    <span>Export</span>
+                  </a>
+                )
+              )}
+            </>
           )}
         </header>
-        {page === "strategy" ? (
+        {page === "settings" ? (
+          <Integrations />
+        ) : page === "strategy" ? (
           <Strategy q={q} update={update} open={open} />
         ) : listHome ? (
           <div className="savedhome scroll">
@@ -778,7 +793,7 @@ function Workspace() {
                       })
                     }
                   >
-                    Research
+                    Research accounts
                   </button>
                   <button onClick={() => pick(new Set())}>
                     <X />

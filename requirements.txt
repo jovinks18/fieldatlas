@@ -23,3 +23,12 @@ typing_extensions==4.16.0
 uvicorn==0.58.0
 beautifulsoup4==4.14.3
 soupsieve==2.8.1
+backports.tarfile==1.2.0; sys_platform == "darwin"
+importlib_metadata==10.2.0; sys_platform == "darwin"
+jaraco.classes==3.4.0; sys_platform == "darwin"
+jaraco.context==6.1.2; sys_platform == "darwin"
+jaraco.functools==4.6.0; sys_platform == "darwin"
+keyring==25.7.0; sys_platform == "darwin"
+lazy-importer==0.1.0; sys_platform == "darwin"
+more-itertools==11.2.1; sys_platform == "darwin"
+zipp==4.1.2; sys_platform == "darwin"
