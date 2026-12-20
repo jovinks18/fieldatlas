@@ -58,9 +58,7 @@ def manual_audit(db, ws):
         [ws.sha],
     ):
         a = ws.facts[job["specialty"], job["site"]][0]
-        shared = db.execute(
-            "SELECT count(distinct id)>1 FROM projection WHERE phone=?", [a["phone"]]
-        ).fetchone()[0]
+        shared = ws.shared_phone(db, a)
         for s in jobs.source_details(db, job["id"]):
             result = dict(
                 site=job["site"],

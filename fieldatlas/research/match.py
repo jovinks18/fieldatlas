@@ -24,19 +24,21 @@ def unit(s):
 
 
 def line(value):
-    v = re.split(
-        r"\bHouston\b|(?:\b(?:ste\.?|suite|unit)\s*#?|#)\s*\w+", value, 1, flags=re.I
-    )[0]
+    v = re.split(r"(?:\b(?:ste\.?|suite|unit)\s*#?|#)\s*\w+", value, 1, flags=re.I)[0]
     return street(v)
 
 
 def address_agrees(a, v):
-    return bool(
-        line(v) == line(a["adr_ln_1"])
-        and re.search(r"\bHouston\b", v, re.I)
-        and re.search(r"\b(?:TX|Texas)\b", v, re.I)
-        and a["zip_code"][:5] in re.findall(r"\b\d{5}\b", v)
+    city = re.escape(a.get("city") or "Houston")
+    region = a.get("state") or "TX"
+    state = r"(?:TX|Texas)" if region == "TX" else re.escape(region)
+    postal = (a.get("zip_code") or "")[:5]
+    if not re.fullmatch(r"\d{5}", postal):
+        return False
+    suffix = re.search(
+        r"\b" + city + r"[,\s]+" + state + r"\.?[,\s]+" + postal + r"\b", v, re.I
     )
+    return bool(suffix and line(v[: suffix.start()]) == line(a["adr_ln_1"] or ""))
 
 
 def compare(a, page, shared=False):

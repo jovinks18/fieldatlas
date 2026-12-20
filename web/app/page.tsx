@@ -9,6 +9,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import {
+  Globe2,
   ArrowDownWideNarrow,
   Bookmark,
   ChartNoAxesCombined,
@@ -51,6 +52,7 @@ import {
   Empty,
 } from "./core";
 import { AccountsTable, Strategy } from "./Workspaces";
+import { MarketSelector, Explorer, Market, home, remember } from "./Markets";
 import { AccountDetail } from "./Detail";
 import type { ResearchSelection } from "./Research";
 const Integrations = dynamic(() => import("./Integrations"));
@@ -59,6 +61,7 @@ const Research = dynamic(() => import("./Research").then((m) => m.Research), {
 });
 const TerritoryMap = dynamic(() => import("./Map"), { ssr: false });
 const nav = [
+  ["explorer", "Market Explorer", Globe2],
   ["territory", "Territory", MapIcon],
   ["accounts", "Accounts", Table2],
   ["verification", "Verification", ClipboardCheck],
@@ -317,7 +320,8 @@ function Workspace() {
   const [notice, notify] = useState("");
   const search = useRef<HTMLInputElement>(null),
     panel = useRef<HTMLDivElement>(null);
-  const page = q.page || "territory",
+  const page = q.page || "explorer",
+    explorer = page === "explorer",
     territory = page === "territory",
     verification = page === "verification",
     list = page === "lists";
@@ -351,6 +355,10 @@ function Workspace() {
   useEffect(() => {
     function sync() {
       const next = Object.fromEntries(new URLSearchParams(location.search));
+      if (!next.market && !next.region && !next.level) {
+        const prev = localStorage.getItem("fieldatlas.market");
+        if (prev) next.market = prev;
+      }
       set(next);
       change(next.q || "");
       open(null);
@@ -399,6 +407,7 @@ function Workspace() {
   const params = new URLSearchParams();
   for (const k of [
     ...fields,
+    "market",
     "q",
     "specialty",
     "view",
@@ -416,6 +425,7 @@ function Workspace() {
     queryKey: ["sites", territory, qs],
     enabled:
       loaded &&
+      !explorer &&
       page !== "settings" &&
       page !== "strategy" &&
       (!list || !!q.list_id),
@@ -428,14 +438,53 @@ function Workspace() {
     [rows],
   );
   const counts = useQuery({
-    queryKey: ["counts", q.specialty],
+    queryKey: ["counts", q.specialty, q.market],
     enabled: verification,
     queryFn: () =>
-      api<Page>(
-        "/verification?scope=all&limit=5000&specialty=" +
-          (q.specialty || "orthopedic"),
+      api<Record<string, number>>(
+        "/verification/counts?" +
+          new URLSearchParams({
+            specialty: q.specialty || "orthopedic",
+            market: q.market || home,
+          }),
       ),
   });
+  const locate = useMutation({
+    mutationFn: (ids: string[]) =>
+      api<{ requested: number; mapped: number }>("/markets/geocode", "POST", {
+        market: q.market || home,
+        ids,
+        confirm: true,
+      }),
+    onSuccess: async (d) => {
+      await client.invalidateQueries();
+      notify(d.mapped + " of " + d.requested + " selected locations mapped.");
+      pick(new Set());
+    },
+    onError: (e) => notify(e.message),
+  });
+  function choose(m: Market, destination = page) {
+    remember(m);
+    const region =
+      explorer &&
+      q.region === m.state &&
+      m.kind === "city" &&
+      destination === "explorer"
+        ? q.region
+        : "";
+    const fresh: Query = Object.fromEntries(Object.keys(q).map((k) => [k, ""]));
+    update({
+      ...fresh,
+      market: m.key,
+      region,
+      page: destination,
+      specialty: q.specialty || (explorer ? "all" : "orthopedic"),
+      scenario: q.scenario || "",
+    });
+    pick(new Set());
+    open(null);
+    fail(false);
+  }
   const remove = useMutation({
     mutationFn: (s: Site) =>
       api("/lists/" + q.list_id + "/accounts/" + s.id, "DELETE"),
@@ -471,6 +520,8 @@ function Workspace() {
     const fresh: Query = Object.fromEntries(Object.keys(q).map((k) => [k, ""]));
     update({
       ...fresh,
+      market: q.market || "",
+      scenario: q.scenario || "",
       page: p,
       specialty:
         p === "strategy" && q.specialty === "all"
@@ -592,14 +643,14 @@ function Workspace() {
             <span className="market">Integrations</span>
           ) : (
             <>
-              <span className="market">
-                <MapPin />
-                Houston, TX
-              </span>
+              <MarketSelector
+                market={q.market || (explorer ? "" : home)}
+                choose={choose}
+              />
               <select
                 className="specialty"
                 aria-label="Specialty"
-                value={q.specialty || "orthopedic"}
+                value={q.specialty || (explorer ? "all" : "orthopedic")}
                 onChange={(e) => update({ specialty: e.target.value })}
               >
                 {Object.entries(labels)
@@ -612,7 +663,7 @@ function Workspace() {
               </select>
               <small className="release">CMS · {health.data?.release}</small>
               <div className="flex-1" />
-              {page !== "strategy" && !listHome && (
+              {!explorer && page !== "strategy" && !listHome && (
                 <label className="search">
                   <Search />
                   <input
@@ -632,6 +683,7 @@ function Workspace() {
                   New list
                 </button>
               ) : (
+                !explorer &&
                 page !== "strategy" && (
                   <a
                     className="outline export"
@@ -646,7 +698,9 @@ function Workspace() {
             </>
           )}
         </header>
-        {page === "settings" ? (
+        {explorer ? (
+          <Explorer q={q} choose={choose} update={update} />
+        ) : page === "settings" ? (
           <Integrations />
         ) : page === "strategy" ? (
           <Strategy q={q} update={update} open={open} />
@@ -705,12 +759,7 @@ function Workspace() {
                       onClick={() => update({ readiness: k })}
                     >
                       {k === "HOLD" ? "Conflicting evidence" : label}
-                      <small>
-                        {
-                          counts.data?.items.filter((r) => r.readiness === k)
-                            .length
-                        }
-                      </small>
+                      <small>{counts.data?.[k] ?? 0}</small>
                     </button>
                   ))}
                 </div>
@@ -795,6 +844,25 @@ function Workspace() {
                   >
                     Research accounts
                   </button>
+                  {territory && (
+                    <button
+                      className="outline"
+                      disabled={selected.size > 100 || locate.isPending}
+                      title="Send up to 100 selected public business streets to the US Census Geocoder"
+                      onClick={() => {
+                        if (
+                          confirm(
+                            "Look up " +
+                              selected.size +
+                              " selected public business addresses with the US Census Geocoder? Cached addresses will be reused.",
+                          )
+                        )
+                          locate.mutate([...selected]);
+                      }}
+                    >
+                      {locate.isPending ? "Mapping…" : "Geocode selected"}
+                    </button>
+                  )}
                   <button onClick={() => pick(new Set())}>
                     <X />
                     Clear selection
@@ -840,7 +908,8 @@ function Workspace() {
                   )}
                   {!mapped.length && !!rows?.length && (
                     <p className="error">
-                      No mapped locations in these results.
+                      No mapped locations in these results. Select up to 100
+                      locations to geocode.
                     </p>
                   )}
                   <div className="cards scroll" ref={panel}>
@@ -872,7 +941,9 @@ function Workspace() {
                           }}
                         >
                           <b>{nice(r.name)}</b>
-                          <span>{nice(r.address)}</span>
+                          <span>
+                            {nice(r.address)} · {nice(r.city)}, {r.state}
+                          </span>
                           <small>
                             {labels[r.specialty]} · {r.target_count} of{" "}
                             {r.observed} clinicians
@@ -946,6 +1017,7 @@ function Workspace() {
             </div>
             {territory && !fallback && (
               <TerritoryMap
+                key={q.market || home}
                 rows={mapped}
                 active={active}
                 focus={(id) => {

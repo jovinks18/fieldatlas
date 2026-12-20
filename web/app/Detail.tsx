@@ -292,7 +292,9 @@ export function AccountDetail({
           <Verification r={r} d={d} done={() => edit(false)} />
         ) : (
           <div className="detail">
-            <div className="minor">{labels[r.specialty]} · Houston, TX</div>
+            <div className="minor">
+              {labels[r.specialty]} · {nice(r.city)}, {r.state}
+            </div>
             <h1>{nice(r.name)}</h1>
             <p>
               {nice(r.address)} · {d.account.zip_code?.slice(0, 5)}
@@ -342,8 +344,8 @@ export function AccountDetail({
               </section>
             )}
             <p>
-              {r.target_count} of {r.observed} clinicians · {r.branches} Houston
-              sites · {d.account.num_org_mem || "Unknown"} group members
+              {r.target_count} of {r.observed} clinicians · {r.branches} postal
+              city sites · {d.account.num_org_mem || "Unknown"} group members
             </p>
             <p>{d.account.specialty_mix}</p>
             <small>

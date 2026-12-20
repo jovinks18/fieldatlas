@@ -19,6 +19,24 @@ def workspace(req: Request):
 
 def connection(req: Request):
     with closing(workspace(req).open()) as db, db:
+        if (
+            req.method == "GET"
+            and req.query_params.get("market")
+            and req.url.path.removeprefix("/api/v1/")
+            in (
+                "accounts",
+                "summary",
+                "verification",
+                "verification/counts",
+                "map",
+                "export.csv",
+                "scenarios",
+                "scenarios/compare",
+            )
+        ):
+            from ..markets.territory import prepare
+
+            prepare(workspace(req), db, req.query_params["market"])
         if req.method != "GET":
             db.execute("BEGIN IMMEDIATE")
         else:

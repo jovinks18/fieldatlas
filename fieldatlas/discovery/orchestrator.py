@@ -80,12 +80,7 @@ class Waterfall:
         self.start = time.monotonic()
         self.deadline = self.start + self.cfg.duration
         self.a = ws.facts[job["specialty"], job["site"]][0]
-        self.shared = bool(
-            db.execute(
-                "SELECT count(distinct id)>1 FROM projection WHERE phone=?",
-                [self.a["phone"]],
-            ).fetchone()[0]
-        )
+        self.shared = ws.shared_phone(db, self.a)
         self.missing = set(opts["objectives"])
         self.errors = []
         self.seen = set()

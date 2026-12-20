@@ -15,7 +15,7 @@ test("territory selection, clustering and named list lifecycle", async ({
   page,
 }) => {
   const start = performance.now();
-  await page.goto("/");
+  await page.goto("/?page=territory");
   await expect(page.locator(".card")).toHaveCount(35);
   console.log("List ready, ms", Math.round(performance.now() - start));
   await expect(page.locator(".marker").first()).toBeVisible();
@@ -168,7 +168,7 @@ for (const [width, height] of [
 ]) {
   test("responsive layout " + width, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await page.goto("/");
+    await page.goto("/?page=territory");
     await expect(page.locator(".card").first()).toBeVisible();
     if (width > 500)
       await expect(page.locator(".marker").first()).toBeVisible();
@@ -212,7 +212,7 @@ test("list-only fallback, all specialties, exclusions and export", async ({
   await page.route("https://tiles.openfreemap.org/**", (route) =>
     route.abort(),
   );
-  await page.goto("/");
+  await page.goto("/?page=territory");
   await expect(page.getByText("Retry map")).toBeVisible();
   await page.getByLabel("Specialty", { exact: true }).selectOption("all");
   await expect(page.locator(".card")).toHaveCount(119);
@@ -405,4 +405,80 @@ test("integration settings, missing credential and offline discovery review", as
   } finally {
     unlinkSync(marker);
   }
+});
+
+test("market explorer, geographic search, comparison and scoped territory", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const chooser = page.getByRole("button", { name: "Choose market" });
+  await expect(page.locator(".country path")).toHaveCount(51);
+  await expect(page.locator(".rankedMarkets tbody tr").first()).toBeVisible();
+  await expect(page.locator(".scoreLine").first()).toBeVisible();
+  await shot(page, "market-explorer");
+  await page
+    .getByRole("button", { name: "Explore Texas", exact: true })
+    .click();
+  await expect(page.locator(".rankedMarkets .between")).toContainText("Texas");
+  await expect(page.locator(".rankedMarkets tbody tr").first()).toContainText(
+    ", TX",
+  );
+  await chooser.click();
+  const input = page.getByRole("searchbox", { name: "Search markets" });
+  await input.fill("Seattle");
+  const seattle = page
+    .locator(".marketResults button")
+    .filter({ hasText: "Seattle, WA" })
+    .filter({ hasText: "City area" });
+  await expect(seattle).toBeVisible();
+  await shot(page, "geographic-search");
+  await seattle.click();
+  await expect(page.locator(".marketFocus h2")).toContainText("Seattle");
+  await page
+    .getByRole("button", { name: "Save Seattle, WA", exact: true })
+    .click();
+  await page
+    .locator(".marketFocus")
+    .getByRole("button", { name: "Compare", exact: true })
+    .click();
+  await input.fill("Austin TX");
+  await page
+    .locator(".marketResults button")
+    .filter({ hasText: "Austin, TX" })
+    .first()
+    .click();
+  await expect(page.locator(".marketFocus h2")).toHaveCount(2);
+  await shot(page, "market-comparison");
+  await page
+    .getByRole("button", { name: "Open territory Seattle, WA" })
+    .click();
+  await expect(page.locator(".card").first()).toContainText(", WA");
+  if (!(await page.getByText(/No mapped locations in these results/).count())) {
+    await expect(page.locator(".marker").first()).toBeVisible();
+    await page.waitForTimeout(1600);
+  }
+  await shot(page, "seattle-territory");
+  await page.reload();
+  await expect(chooser).toContainText("Seattle");
+  await expect(page.locator(".card").first()).toContainText(", WA");
+  for (const section of ["Accounts", "Verification", "Strategy"]) {
+    await nav(page, section);
+    await expect(chooser).toContainText("Seattle");
+    await expect(
+      page.locator(section === "Strategy" ? ".rankrow" : ".namelink").first(),
+    ).toBeVisible();
+  }
+  await chooser.click();
+  await expect(page.getByText("Saved markets", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("Recently opened", { exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await nav(page, "Market Explorer");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator(".country path")).toHaveCount(51);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  await shot(page, "market-mobile");
 });

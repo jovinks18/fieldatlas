@@ -39,7 +39,12 @@ const columns: ColumnDef<Site>[] = [
   {
     accessorKey: "address",
     header: "Location",
-    cell: ({ row }) => nice(row.original.address),
+    cell: ({ row }) => (
+      <>
+        {nice(row.original.address)} · {nice(row.original.city)},{" "}
+        {row.original.state}
+      </>
+    ),
   },
   {
     accessorKey: "fit",
@@ -283,7 +288,7 @@ export function Strategy({
     right = q.right || "baseline";
   const t = q.specialty === "all" ? "orthopedic" : q.specialty || "orthopedic";
   const result = useQuery({
-    queryKey: ["strategy", t, left, right],
+    queryKey: ["strategy", t, left, right, q.market],
     queryFn: () =>
       api<{
         rankings: Record<string, Site[]>;
@@ -295,7 +300,8 @@ export function Strategy({
           "&left=" +
           left +
           "&right=" +
-          right,
+          right +
+          (q.market ? "&market=" + encodeURIComponent(q.market) : ""),
       ),
   });
   const d = result.data;

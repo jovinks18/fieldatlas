@@ -10,7 +10,7 @@ from ..source import now
 
 PHONE = r"(?<!\d)(?:\+?1[ .-]?)?\(?[2-9]\d{2}\)?[ .-]\s*[2-9]\d{2}[ .-]\d{4}(?!\d)"
 UNIT = r"(?:\b(?:ste\.?|suite|unit)|#)\s*#?\s*([A-Za-z0-9-]+)"
-ADDRESS = r"(?<![\d.-])\b\d{2,6}\s+(?!\d{2,6}\b)(?:[\w.'-]+\s+){0,6}[\w.'-]+(?:,?\s+(?:#|Suite|Ste\.?|Unit)\s*#?[\w-]+)?[,\s]+Houston[,\s]+(?:TX|Texas)\.?\s*,?\s*77\d{3}\b"
+ADDRESS = r"(?<![\d.-])\b\d{2,6}\s+(?!\d{2,6}\b)(?:[\w.'-]+\s+){0,6}[\w.'-]+(?:,?\s+(?:#|Suite|Ste\.?|Unit)\s*#?[\w-]+)?[,\s]+(?:[a-z.'-]+\s+){0,4}[a-z.'-]+[,\s]+(?:[a-z]{2}|Texas)\.?\s*,?\s*\d{5}\b"
 PATTERNS = {
     "hours": r"\b(?:mon(?:day)?|tue(?:sday)?|wed(?:nesday)?|thu(?:rsday)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?|office hours)\b.{0,48}\d(?::\d\d)?\s*[ap]\.?m",
     "specialty": r"\b(?:orthop(?:ae|e)dic(?:s| surgery)?|cardiology|cardiovascular (?:medicine|disease|care)|gastroenterology|digestive health|sports medicine|hepatology)\b",
@@ -188,7 +188,7 @@ def extract(url, body):
         )
     for el in soup.select("address,[itemprop=address]"):
         text = clean(el.get_text(" "))
-        if re.search(r"\d+ .{2,60}Houston", text, re.I) and len(text) < 150:
+        if re.search(r"\d+ .{2,110}\d{5}", text, re.I) and len(text) < 150:
             match = re.search(ADDRESS, text, re.I)
             if match:
                 add("address", match[0], text, "Structured HTML")
@@ -223,7 +223,7 @@ def extract(url, body):
                 and len(
                     re.findall(
                         r"\b\d{3,6}\b",
-                        re.split(UNIT, m[0], flags=re.I)[0].split("Houston")[0],
+                        re.split(UNIT, m[0][:-5], flags=re.I)[0],
                     )
                 )
                 > 1

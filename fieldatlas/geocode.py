@@ -65,15 +65,30 @@ def cache(path):
     return db
 
 
-def parse(row):
+def parse(row, expected=None):
     flag = row[2].strip().lower()
     matched = row[4] if len(row) > 4 else ""
     typ = row[3] if len(row) > 3 else ""
     if flag == "match":
         try:
             lon, lat = map(float, row[5].split(","))
-            if not (-96.5 <= lon <= -94.5 and 28.8 <= lat <= 30.6):
-                raise ValueError("Outside Houston sanity envelope")
+            if not (
+                (-180 <= lon <= -64 and 17 <= lat <= 72)
+                or (144 <= lon <= 180 and 12 <= lat <= 72)
+                or (-172 <= lon <= -168 and -16 <= lat <= -10)
+            ):
+                raise ValueError("Outside US or territory bounds")
+            if expected:
+                state, zipcode = expected[-2:]
+                if (
+                    state == "TX"
+                    and expected[1] == "HOUSTON"
+                    and not (-96.5 <= lon <= -94.5 and 28.8 <= lat <= 30.6)
+                ):
+                    raise ValueError("Outside Houston")
+                codes = re.findall(r",\s*([A-Z]{2})[, ]+([0-9]{5})", matched.upper())
+                if codes and (state, zipcode) not in codes:
+                    raise ValueError("Address mismatch")
             return ("MATCHED", matched, lat, lon, typ)
         except (IndexError, ValueError):
             flag = "invalid"
@@ -135,7 +150,7 @@ def process(db, jobs, raw, send=census, pause=time.sleep):
                     ):
                         if len(r) < 3 or r[0] not in pending or r[0] in parsed:
                             raise ValueError("Unexpected Census batch response")
-                        parsed[r[0]] = parse(r)
+                        parsed[r[0]] = parse(r, pending[r[0]])
                 except (httpx.HTTPError, ValueError, csv.Error) as e:
                     print("Census request failed", str(e), flush=True)
                     parsed, ref = {}, None

@@ -168,9 +168,8 @@ def run(ws, db, client, job):
             ).fetchone()
         )
         a = ws.facts[job["specialty"], job["site"]][0]
-        shared = db.execute(
-            "SELECT count(distinct id)>1 FROM projection WHERE phone=?", [site["phone"]]
-        ).fetchone()[0]
+        site.update(city=a["city"], state=a["state"])
+        shared = ws.shared_phone(db, a)
         urls = discover(site, opts["urls"], budget, opts["provider"])
         with db:
             db.execute("UPDATE research_jobs SET total=? WHERE id=?", [len(urls), jid])

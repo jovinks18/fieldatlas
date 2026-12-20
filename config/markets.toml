@@ -1,0 +1,8 @@
+# Comparisons use eligible CMS group-locations, never research or geocoder activity.
+# Columns: eligible volume, high-fit concentration, density, multi-site share, completeness.
+prior_sites = 10
+[weights]
+balanced = [30,25,20,15,10]
+concentrated = [15,30,35,10,10]
+opportunity = [55,15,10,10,10]
+expansion = [20,20,10,40,10]

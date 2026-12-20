@@ -7,6 +7,9 @@ export type Site = {
   org: string;
   name: string | null;
   address: string;
+  city: string;
+  state: string;
+  zip: string;
   phone: string | null;
   observed: number;
   target_count: number;

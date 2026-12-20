@@ -182,7 +182,7 @@ def classify(a, item, intent, known="", operating="", failed=False, shared=False
         "center",
         "care",
         "associates",
-        "houston",
+        *words(a["city"] or ""),
         "texas",
         "orthopedic",
         "heart",
@@ -218,8 +218,10 @@ def classify(a, item, intent, known="", operating="", failed=False, shared=False
     number = bool(re.search(r"\b" + re.escape(house) + r"\b", normalized))
     zip5 = (a["zip_code"] or "")[:5]
     postal = bool(zip5 and re.search(r"\b" + zip5 + r"\b", text))
-    city = bool(re.search(r"\bhouston\b", text, re.I))
-    state = bool(re.search(r"\b(tx|texas)\b", text, re.I))
+    locality = re.escape(a["city"] or "")
+    city = bool(locality and re.search(r"\b" + locality + r"\b", text, re.I))
+    region = r"(TX|Texas)" if a["state"] == "TX" else re.escape(a["state"] or "")
+    state = bool(region and re.search(r"\b" + region + r"\b", text, re.I))
     phone = bool(a["phone"] and a["phone"] in re.sub(r"\D", "", text))
     expected = unit(" ".join(filter(None, [a["adr_ln_1"], a["adr_ln_2"]])))
     # Snippets frequently include Markdown headings and other locations.
@@ -247,7 +249,13 @@ def classify(a, item, intent, known="", operating="", failed=False, shared=False
         + 20 * exact_unit
         + 15 * (phone and not shared),
     )
-    path = bool(re.search(r"locat|branch|office|contact|clinic|houston", u.path, re.I))
+    path = bool(
+        re.search(
+            r"locat|branch|office|contact|clinic|" + locality,
+            u.path.replace("-", " "),
+            re.I,
+        )
+    )
     system = bool(
         re.search(
             r"\b(?:health system|hospital|healthcare system|medical center)\b",
@@ -331,7 +339,7 @@ def classify(a, item, intent, known="", operating="", failed=False, shared=False
         (domain_token and not acronym, "Distinct name in domain"),
         (same, "Street matches"),
         (postal, "ZIP agrees"),
-        (city, "Houston mentioned"),
+        (city, "CMS city mentioned"),
         (exact_unit, "Same suite"),
         (collision, "Conflicting suite"),
         (a["group_count"] > 1, "Shared building"),

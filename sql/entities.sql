@@ -1,4 +1,4 @@
--- The incoming table contains only Houston records. Preserve raw text and ordinals.
+-- The incoming partition is either legacy Houston or a state. Group metadata stays local to a CMS postal city.
 CREATE OR REPLACE MACRO norm(x) AS
     nullif(upper(trim(regexp_replace(x, '\s+', ' ', 'g'))), '');
 
@@ -47,13 +47,13 @@ CREATE OR REPLACE VIEW office_clinicians AS
     SELECT DISTINCT org_pac_id, adrs_id, npi FROM affiliations;
 
 CREATE OR REPLACE TABLE organizations AS
-SELECT org_pac_id,
+SELECT org_pac_id, city, state,
        IF(count(DISTINCT facility_name) = 1, min(facility_name), NULL) AS facility_name,
        IF(count(DISTINCT num_org_mem) = 1, min(num_org_mem), NULL) AS num_org_mem,
        count(DISTINCT adrs_id) AS houston_sites,
        count(DISTINCT facility_name) > 1 AS name_conflict,
        count(DISTINCT num_org_mem) > 1 AS size_conflict
-FROM affiliations GROUP BY org_pac_id;
+FROM affiliations GROUP BY org_pac_id,city,state;
 
 CREATE OR REPLACE TABLE locations AS
 SELECT adrs_id, count(DISTINCT org_pac_id) AS group_count,
@@ -115,7 +115,7 @@ SELECT s.org_pac_id, s.adrs_id, o.facility_name, a.* EXCLUDE (org_pac_id, adrs_i
        ) AS review_blockers
 FROM sites s JOIN representative a USING (org_pac_id, adrs_id)
 JOIN mix m USING (org_pac_id, adrs_id)
-JOIN organizations o USING (org_pac_id)
+JOIN organizations o ON s.org_pac_id=o.org_pac_id AND a.city IS NOT DISTINCT FROM o.city AND a.state IS NOT DISTINCT FROM o.state
 JOIN locations l USING (adrs_id)
 CROSS JOIN snapshot x;
 

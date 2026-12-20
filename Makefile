@@ -72,3 +72,14 @@ test-tavily-live:
 .PHONY: consolidate
 consolidate:
 	$(PY) -m fieldatlas.research.consolidation_report
+
+.PHONY: markets market-geography market-index market-scores market-report
+market-geography:
+	$(PY) -m fieldatlas.markets.geography
+market-index: market-geography
+	$(PY) -m fieldatlas.markets.index
+market-scores:
+	$(PY) -m fieldatlas.markets.scores
+markets: market-index
+market-report:
+	$(PY) -m fieldatlas.markets.report

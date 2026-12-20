@@ -108,9 +108,7 @@ def prepare(ws, db, t, sid):
     a = ws.facts[t, sid][0]
     detail = ws.detail(db, t, sid)
     account = detail["account"]
-    shared = db.execute(
-        "SELECT count(distinct id)>1 FROM projection WHERE phone=?", [a["phone"]]
-    ).fetchone()[0]
+    shared = ws.shared_phone(db, a)
     groups = consolidate(
         a,
         evidence_rows(db, ws.sha, sid),

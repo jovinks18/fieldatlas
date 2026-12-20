@@ -32,3 +32,4 @@ keyring==25.7.0; sys_platform == "darwin"
 lazy-importer==0.1.0; sys_platform == "darwin"
 more-itertools==11.2.1; sys_platform == "darwin"
 zipp==4.1.2; sys_platform == "darwin"
+xlrd==2.0.2

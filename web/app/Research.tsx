@@ -88,6 +88,8 @@ type Data = {
     adr_ln_1: string;
     adr_ln_2: string;
     zip_code: string;
+    city: string;
+    state: string;
     reported_phones: string;
     readiness: string;
     confidence: number;
@@ -159,7 +161,7 @@ function Review({
         <p>
           {nice(a.adr_ln_1)} {nice(a.adr_ln_2 || "")}
           <br />
-          Houston, TX {a.zip_code.slice(0, 5)}
+          {nice(a.city)}, {a.state} {a.zip_code.slice(0, 5)}
         </p>
         <p>
           {a.reported_phones?.split(" | ").map(telephone).join(" · ") ||

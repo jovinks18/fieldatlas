@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 from ..source import now
 from .queries import Filters, Page, Target, Site, query, rankings
 from .state import Workspace, log
+from ..markets.catalog import HOME
 from .verification import Body, DB, WS, Review, change, check
 
 router = APIRouter(prefix="/api/v1")
@@ -68,6 +69,20 @@ def summary(db: DB, ws: WS, filters: Params) -> dict:
 @router.get("/verification", response_model=Page)
 def accounts(db: DB, filters: Params):
     return query(db, filters)
+
+
+@router.get("/verification/counts")
+def counts(
+    db: DB, specialty: Target | Literal["all"] = "orthopedic", market: str = HOME
+):
+    from collections import Counter
+
+    return Counter(
+        r["readiness"]
+        for r in query(
+            db, Filters(market=market, specialty=specialty, scope="all"), True
+        )["items"]
+    )
 
 
 @router.get("/map", response_model=Page)
@@ -145,8 +160,10 @@ def record(
 
 
 @router.get("/scenarios")
-def scenarios(db: DB, specialty: Target = "orthopedic") -> dict[str, list[Site]]:
-    return rankings(db, specialty)
+def scenarios(
+    db: DB, specialty: Target = "orthopedic", market: str = HOME
+) -> dict[str, list[Site]]:
+    return rankings(db, specialty, market)
 
 
 @router.get("/scenarios/compare")
@@ -155,8 +172,9 @@ def compare(
     specialty: Target = "orthopedic",
     left: Strategy = "fit",
     right: Strategy = "baseline",
+    market: str = HOME,
 ) -> dict:
-    groups = rankings(db, specialty)
+    groups = rankings(db, specialty, market)
     a, b = ({r["org"] for r in groups[k][:10]} for k in (left, right))
     return {
         "rankings": groups,
@@ -267,6 +285,8 @@ def create_app(data=None, path=None):
         finally:
             stop.set()
             task.join(timeout=2)
+            if ws.catalog:
+                ws.catalog.db.close()
 
     app = FastAPI(title="Fieldatlas", version="1.0.0", lifespan=lifespan)
 
@@ -305,6 +325,9 @@ def create_app(data=None, path=None):
     )
     app.include_router(router)
     app.include_router(research)
+    from ..markets.api import router as markets
+
+    app.include_router(markets)
     app.include_router(integrations)
     return app
 

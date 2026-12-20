@@ -1,4 +1,5 @@
 import re
+from ..markets.catalog import HOME
 from typing import Literal
 from pydantic import BaseModel, Field, ConfigDict, model_validator
 
@@ -10,6 +11,9 @@ class Site(BaseModel):
     id: str
     specialty: Target
     org: str
+    city: str | None = None
+    state: str | None = None
+    zip: str | None = None
     name: str | None
     address: str
     phone: str | None
@@ -40,6 +44,7 @@ class Page(BaseModel):
 class Filters(BaseModel):
     model_config = ConfigDict(extra="forbid")
     specialty: Target | Literal["all"] = "orthopedic"
+    market: str = Field(HOME, max_length=160)
     scope: Literal["eligible", "all"] = "eligible"
     view: Literal["locations", "organizations"] = "locations"
     q: str = Field("", max_length=125)
@@ -94,6 +99,8 @@ def query(db, f, full=False):
         where.append(sql)
         params.extend(values)
 
+    if not f.list_id:
+        add("id IN (SELECT id FROM territory_sites WHERE market=?)", f.market)
     if f.specialty != "all":
         add("specialty=?", f.specialty)
     if f.scope == "eligible" and not f.list_id and f.readiness != "EXCLUDED":
@@ -128,7 +135,7 @@ def query(db, f, full=False):
     unit = "org" if f.view == "organizations" else "id"
     sql = f"""WITH sites AS (SELECT *, row_number() OVER (PARTITION BY id
         ORDER BY eligible DESC,fit DESC,target_count DESC,observed DESC,specialty) AS representative
-        FROM projection WHERE {' AND '.join(where)}),
+        FROM projection JOIN locality USING(id) WHERE {' AND '.join(where)}),
         ranked AS (SELECT *, row_number() OVER (PARTITION BY {unit}
         ORDER BY eligible DESC,fit DESC,target_count DESC,observed DESC,id,specialty) AS pos
         FROM sites WHERE representative=1 {readiness})
@@ -141,8 +148,17 @@ def query(db, f, full=False):
     )
 
 
-def rankings(db, t):
-    records = query(db, Filters(specialty=t), True)["items"]
+def rankings(db, t, market=HOME):
+    records = query(db, Filters(specialty=t, market=market), True)["items"]
+    if market != HOME:
+        seen = set()
+        for r in sorted(
+            records, key=lambda r: (-r["target_count"], -r["observed"], r["id"])
+        ):
+            r["baseline"] = None
+            if r["org"] not in seen:
+                seen.add(r["org"])
+                r["baseline"] = len(seen)
     result = {}
     for method in ("baseline", "fit", "focused", "expansion"):
         winners = {}

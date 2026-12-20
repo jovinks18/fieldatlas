@@ -26,6 +26,7 @@ def site_id(r):
 
 class Workspace:
     def __init__(self, data, path):
+        self.data = data
         self.path = path
         self.runs = {}
         self.facts = {}
@@ -81,6 +82,15 @@ class Workspace:
                     r["org"] + "-" + r["address_id"]: r
                     for r in geocode.locations(g, self.sha)
                 }
+        from ..markets.catalog import Catalog
+        from ..markets.territory import initialize, Facts
+
+        index = data / "national.duckdb"
+        self.catalog = (
+            Catalog(index, self.sha, self.runs["orthopedic"][1])
+            if index.exists()
+            else None
+        )
         path.parent.mkdir(exist_ok=True, parents=True)
         with closing(self.open()) as db, db:
             if db.execute("PRAGMA user_version").fetchone()[0] < 1:
@@ -91,9 +101,10 @@ class Workspace:
                 db.executescript((ROOT / "migrations/003.sql").read_text())
             if db.execute("PRAGMA user_version").fetchone()[0] < 4:
                 db.executescript((ROOT / "migrations/004.sql").read_text())
+            if db.execute("PRAGMA user_version").fetchone()[0] < 5:
+                db.executescript((ROOT / "migrations/005.sql").read_text())
             db.execute("BEGIN IMMEDIATE")
-            db.execute("DELETE FROM projection")
-            db.execute("DELETE FROM search")
+            initialize(self, db)
             history = {}
             for r in db.execute(
                 "SELECT * FROM observations WHERE snapshot=? ORDER BY seq", [self.sha]
@@ -156,11 +167,29 @@ class Workspace:
                 "INSERT INTO projection VALUES (" + ",".join("?" * 22) + ")", batch
             )
 
+        self.facts = Facts(self.facts, self.catalog)
+
     def open(self):
         db = sqlite3.connect(self.path, timeout=10, check_same_thread=False)
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA foreign_keys=ON")
         return db
+
+    def shared_phone(self, db, a):
+        """Local evidence cannot depend on which other markets were opened."""
+        if not a.get("phone"):
+            return False
+        if self.catalog:
+            return self.catalog.query(
+                "select count(*)>1 as shared from sites where phone=? and city=? and state=?",
+                [a["phone"], a["city"], a["state"]],
+            )[0]["shared"]
+        return bool(
+            db.execute(
+                "SELECT count(distinct id)>1 FROM projection WHERE phone=?",
+                [a["phone"]],
+            ).fetchone()[0]
+        )
 
     def history(self, db, sid):
         result = []
@@ -171,8 +200,8 @@ class Workspace:
             result.extend(json.loads(r["payload"]))
         return result
 
-    def calculate(self, t, sid, history):
-        f = self.facts[t, sid][0]
+    def calculate(self, t, sid, history, f=None):
+        f = f or self.facts[t, sid][0]
         combined = [*self.seed.get((t, sid), []), *history]
         retired = {x["supersedes"] for x in combined if x["supersedes"]}
         current = [x for x in combined if x["evidence_id"] not in retired]
@@ -185,6 +214,11 @@ class Workspace:
         ):
             f = f | {"quality_flags": f["quality_flags"] + "|inconsistent_name"}
         account, parts = evaluate(f, current, self.runs[t][1])
+        for scenario in ("balanced", "concentration", "expansion"):
+            item = parts[scenario]["expansion"]
+            item["explanation"] = item["explanation"].replace(
+                "Houston group sites", "group sites in this CMS postal city"
+            )
         return account, parts, current
 
     def detail(self, db, t, sid):
@@ -208,6 +242,15 @@ class Workspace:
             )
         a["review_guidance"] = guidance
         f = self.facts[t, sid][0]
+        summary = (
+            brief(a, parts, current, self.runs[t][1], self.source)
+            if a["eligible"]
+            else None
+        )
+        if summary:
+            summary["reasons_to_prioritize"][
+                -1
+            ] = f'{a["houston_sites"]} group locations in {a["city"]}, {a["state"]} (CMS postal city).'
         return dict(
             id=sid,
             run_id=self.runs[t][0],
@@ -223,14 +266,12 @@ class Workspace:
                     [self.sha, sid],
                 )
             ],
-            brief=brief(a, parts, current, self.runs[t][1], self.source)
-            if a["eligible"]
-            else None,
+            brief=summary,
             branches=[
                 dict(r)
                 for r in db.execute(
-                    "SELECT * FROM projection WHERE org=? AND specialty=? ORDER BY fit DESC,id",
-                    (f["org_pac_id"], t),
+                    "SELECT * FROM projection JOIN locality USING(id) WHERE org=? AND specialty=? AND city=? AND state=? ORDER BY fit DESC,id",
+                    (f["org_pac_id"], t, f["city"], f["state"]),
                 )
             ],
         )

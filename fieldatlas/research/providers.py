@@ -317,7 +317,10 @@ class Brave:
         budget.take(float(os.environ["RESEARCH_SEARCH_USD"]))
         r = httpx.get(
             "https://api.search.brave.com/res/v1/web/search",
-            params={"q": f'{site["name"]} {site["address"]} Houston TX', "count": 10},
+            params={
+                "q": f'{site["name"]} {site["address"]} {site["city"]} {site["state"]}',
+                "count": 10,
+            },
             headers={"X-Subscription-Token": key},
             timeout=12,
             trust_env=False,

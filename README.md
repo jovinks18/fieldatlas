@@ -1,4 +1,25 @@
-# Fieldatlas · Houston office research
+# Fieldatlas · Healthcare market and territory intelligence
+
+## Milestone 5C · Nationwide Market Explorer
+
+[Validation, rankings and methodology](MILESTONE_5C.md) · [Open Market Explorer](http://127.0.0.1:3000/) · [Original Houston territory](http://127.0.0.1:3000/?page=territory&market=postal%3ATX%3AHOUSTON&specialty=orthopedic)
+
+The current workspace already has its national index. Start with `make dev`. To upgrade another 5B workspace, stop local services, back up the workspace and geocoding SQLite files and use the existing national CMS release and three scoring runs. Python 3.11, the existing Node environment and Chrome are used as in Milestone 3.
+
+```sh
+cd /Users/jovin/Desktop/fieldatlas
+make setup
+make web-setup
+make markets
+make market-report
+FIELDATLAS_ALLOW_PAID_OPENAI=0 make dev
+```
+
+`make markets` downloads missing, checksum-pinned public geographic files into `data/geography` and builds one `data/national.duckdb`. No CMS refresh is necessary. The first build needs network access for missing crosswalks and enough temporary space for staging. For an offline rebuild, retain all four geography files. Use `make market-scores` to recompute market factors after changing the peer prior in [config/markets.toml](config/markets.toml). Weight-only changes take effect on restart. Use `make market-report` with services stopped to reproduce the [local results](outputs/markets/report.md).
+
+1. Use **Search markets** or click a state on the US map. Choose a geographic level and a specialty. The star saves a market in this browser. Recent markets and the selected location persist locally.
+2. **Compare** uses the same specialty, scenario and geography for both sides. **Open territory** prepares the detailed practice cache. The original Houston view is the CMS postal city. City areas are ZIP-based approximations.
+3. Select up to 100 sites in Territory and confirm **Geocode selected** to send public business addresses to Census. Cached buildings are reused. A new market starts in list view until coordinates exist. Research and paid reasoning have their own independent controls.
 
 ## Milestone 5B · Consolidated evidence and account briefs
 
