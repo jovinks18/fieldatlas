@@ -68,3 +68,7 @@ provider-usage:
 test-tavily-live:
 	@echo "Opt-in Tavily usage validation only, estimated 0 search credits"
 	FIELDATLAS_TAVILY_LIVE=1 $(PY) -m pytest -q tests/test_discovery.py -k live_validation
+
+.PHONY: consolidate
+consolidate:
+	$(PY) -m fieldatlas.research.consolidation_report

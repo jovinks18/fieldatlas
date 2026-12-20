@@ -13,7 +13,7 @@ from ..research.match import compare, words
 from ..research.providers import Budget, Failure, EXCLUDED
 from ..source import now
 from ..workspace.state import log
-from .classify import canonical, classify, queries, professional_listing
+from .classify import canonical, classify, queries, directory
 
 
 def knowledge(ws, db, job):
@@ -140,9 +140,7 @@ class Waterfall:
             if self.domain:
                 self.missing.discard("website")
         for row in past:
-            if row["domain"] and professional_listing(
-                row["domain"], row["title"] or ""
-            ):
+            if row["domain"] and directory(row["domain"], row["title"] or ""):
                 continue
             try:
                 key = canonical(row["url"])
@@ -360,6 +358,12 @@ class Waterfall:
             )
             guard(page["url"])
             self.seen.add(canonical(page["url"]))
+            if directory(urlsplit(page["url"]).hostname, page["title"]) and not m[
+                "kind"
+            ].endswith("DIRECTORY"):
+                m.update(kind="THIRD_PARTY_DIRECTORY", authority=22)
+                m["reasons"].append("Directory identified on retrieval")
+                category = "Directory"
             self.stage("MATCHING_BRANCH")
             match = compare(self.a, page, self.shared)
             if self.brand and match["outcome"] != "BRANCH":

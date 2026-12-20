@@ -89,6 +89,8 @@ class Workspace:
                 db.executescript((ROOT / "migrations/002.sql").read_text())
             if db.execute("PRAGMA user_version").fetchone()[0] < 3:
                 db.executescript((ROOT / "migrations/003.sql").read_text())
+            if db.execute("PRAGMA user_version").fetchone()[0] < 4:
+                db.executescript((ROOT / "migrations/004.sql").read_text())
             db.execute("BEGIN IMMEDIATE")
             db.execute("DELETE FROM projection")
             db.execute("DELETE FROM search")

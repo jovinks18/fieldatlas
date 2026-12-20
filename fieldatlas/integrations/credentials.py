@@ -7,6 +7,12 @@ from dataclasses import dataclass, field
 
 SERVICE = "com.fieldatlas.tavily"
 ACCOUNT = "local"
+ENV = {"tavily": "TAVILY_API_KEY", "openai": "OPENAI_API_KEY"}
+SERVICES = {"tavily": SERVICE, "openai": "com.fieldatlas.openai"}
+PATTERNS = {
+    "tavily": r"tvly-[a-zA-Z0-9_-]{8,200}",
+    "openai": r"sk-[a-zA-Z0-9_-]{16,500}",
+}
 
 
 @dataclass(frozen=True)
@@ -28,13 +34,15 @@ def backend():
     return Keyring()
 
 
-def read():
-    value = os.environ.get("TAVILY_API_KEY", "").strip()
+def read(provider="tavily"):
+    value = os.environ.get(ENV[provider], "").strip()
     if value:
         return Credential(value, "Environment", False)
     try:
         store = backend()
-        secret = (store.get_password(SERVICE, ACCOUNT) or "") if store else ""
+        secret = (
+            (store.get_password(SERVICES[provider], ACCOUNT) or "") if store else ""
+        )
         return Credential(
             secret, "macOS Keychain" if secret else "None", store is not None
         )
@@ -42,17 +50,17 @@ def read():
         return Credential("", "None", False)
 
 
-def write(value):
-    if os.getenv("TAVILY_API_KEY", "").strip():
+def write(value, provider="tavily"):
+    if os.getenv(ENV[provider], "").strip():
         return False
     try:
         store = backend()
         if not store:
             return False
         if value is None:
-            store.delete_password(SERVICE, ACCOUNT)
-        elif re.fullmatch(r"tvly-[a-zA-Z0-9_-]{8,200}", value):
-            store.set_password(SERVICE, ACCOUNT, value)
+            store.delete_password(SERVICES[provider], ACCOUNT)
+        elif re.fullmatch(PATTERNS[provider], value):
+            store.set_password(SERVICES[provider], ACCOUNT, value)
         else:
             return False
         return True

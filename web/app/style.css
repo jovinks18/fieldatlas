@@ -1799,3 +1799,28 @@ dialog:has(.research > form) {
     grid-template-columns: 1fr;
   }
 }
+
+.intelligence .ref {
+  color: var(--blue);
+  display: inline;
+  font-size: 12px;
+  font-weight: 550;
+  padding: 1px 3px;
+  min-height: 0;
+  height: auto;
+}
+.intelligence .ref:hover {
+  text-decoration: underline;
+}
+.intelligence .original {
+  margin: 10px 0;
+  padding: 4px 12px;
+  border-left: 2px solid var(--line);
+}
+.intelligence select {
+  margin: 12px 0 4px;
+  max-width: 100%;
+}
+.intelligence .hypotheses {
+  margin: 14px 0;
+}

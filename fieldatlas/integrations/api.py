@@ -5,6 +5,7 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, HTTPException, Request, Response
 
 from . import credentials, ledger
+from .intelligence import router as intelligence_router
 from .base import ProviderError
 from ..discovery import service
 from ..workspace.verification import DB, WS, check
@@ -12,6 +13,7 @@ from ..workspace.state import log
 from ..source import now
 
 router = APIRouter(prefix="/api/v1")
+router.include_router(intelligence_router)
 
 
 @router.get("/integrations/tavily")
@@ -47,11 +49,11 @@ def test_connection(ws: WS) -> dict:
 
 
 @router.api_route(
-    "/integrations/tavily/credential",
+    "/integrations/{provider}/credential",
     methods=["PUT", "DELETE"],
     include_in_schema=False,
 )
-async def credential(req: Request, ws: WS):
+async def credential(req: Request, ws: WS, provider: Literal["openai", "tavily"]):
     check(
         req.headers.get("x-fieldatlas") == "local"
         and req.headers.get("content-type") == "application/octet-stream",
@@ -59,19 +61,23 @@ async def credential(req: Request, ws: WS):
         403,
     )
     raw = await req.body()
-    check(len(raw) <= 220 and raw.isascii(), "Invalid credential format", 422)
+    check(
+        len(raw) <= (512 if provider == "openai" else 220) and raw.isascii(),
+        "Invalid credential format",
+        422,
+    )
     value = raw.decode().strip() if req.method == "PUT" else None
     check(
-        credentials.write(value),
-        "Could not update macOS Keychain. Check access or configure TAVILY_API_KEY in the API shell.",
+        credentials.write(value, provider),
+        f"Could not update macOS Keychain. Check access or configure {credentials.ENV[provider]} in the API shell.",
         409,
     )
     with closing(ws.open()) as db, db:
         db.execute(
             "UPDATE integration_settings SET status=NULL,credential_id=NULL,validated=NULL,balance=NULL WHERE provider=?",
-            [ledger.NAME],
+            [provider],
         )
-        log(db, "configure" if value else "remove", ledger.NAME, {})
+        log(db, "configure" if value else "remove", provider, {})
     return Response(status_code=204, headers={"Cache-Control": "no-store"})
 
 

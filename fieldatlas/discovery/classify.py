@@ -26,6 +26,18 @@ DIRECTORIES = (
     "medifind.com",
     "superdoctors.com",
     "practo.com",
+    "medicalslot.com",
+    "medicarelist.com",
+    "ourhealthnetwork.com",
+    "cortico.health",
+    "unicallmed.com",
+    "vitadox.com",
+    "everydayhealth.care",
+    "npino.org",
+    "providerwire.com",
+    "hipaaspace.com",
+    "ehealthscores.com",
+    "castleconnolly.com",
 )
 THIRD = (
     "yelp.com",
@@ -36,6 +48,10 @@ THIRD = (
     "bbb.org",
     "bing.com",
     "zoominfo.com",
+    "local.yahoo.com",
+    "visualvisitor.com",
+    "datanyze.com",
+    "usearch.com",
 )
 SOCIAL = (
     "instagram.com",
@@ -131,6 +147,21 @@ def professional_listing(host, title):
     )
 
 
+def directory(host, title):
+    host = (host or "").lower().rstrip(".")
+    return (
+        professional_listing(host, title or "")
+        or any(host == h or host.endswith("." + h) for h in THIRD)
+        or bool(
+            re.search(
+                r"\b(directory|reviews|best doctors|find a doctor|provider profiles?)\b",
+                title or "",
+                re.I,
+            )
+        )
+    )
+
+
 def classify(a, item, intent, known="", operating="", failed=False, shared=False):
     url = canonical(item.url)
     u = urlsplit(url)
@@ -219,7 +250,9 @@ def classify(a, item, intent, known="", operating="", failed=False, shared=False
     path = bool(re.search(r"locat|branch|office|contact|clinic|houston", u.path, re.I))
     system = bool(
         re.search(
-            r"\b(?:health system|hospital|healthcare system|medical center)\b", item.title, re.I
+            r"\b(?:health system|hospital|healthcare system|medical center)\b",
+            item.title,
+            re.I,
         )
     )
     # Don't mistake a site-wide header/footer in a search snippet for the
@@ -242,11 +275,7 @@ def classify(a, item, intent, known="", operating="", failed=False, shared=False
         kind = "GOVERNMENT_DIRECTORY"
     elif professional_listing(host, item.title):
         kind = "PROFESSIONAL_DIRECTORY"
-    elif (
-        is_host(THIRD)
-        or re.search(r"directory|reviews|best doctors|find a doctor", item.title, re.I)
-        and not confirmed
-    ):
+    elif directory(host, item.title):
         kind = "THIRD_PARTY_DIRECTORY"
     elif system and not confirmed:
         kind = "HEALTH_SYSTEM"

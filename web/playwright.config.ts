@@ -26,6 +26,8 @@ export default defineConfig({
       env: {
         FIELDATLAS_STATE: state,
         TAVILY_API_KEY: "",
+        OPENAI_API_KEY: "",
+        FIELDATLAS_ALLOW_PAID_OPENAI: "0",
         FIELDATLAS_NO_KEYCHAIN: "1",
       },
       url: "http://127.0.0.1:8011/api/v1/health",

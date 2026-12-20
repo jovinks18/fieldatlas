@@ -1,4 +1,5 @@
 "use client";
+import { ReasoningSettings } from "./Intelligence";
 import { useState } from "react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import {
@@ -384,6 +385,7 @@ export default function Integrations() {
             ))
           )}
         </section>
+        <ReasoningSettings />
       </div>
       {connect && (
         <Dialog title="Connect Tavily" close={() => show(false)}>

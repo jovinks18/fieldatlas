@@ -51,11 +51,11 @@ if __name__ == "__main__":
         "offline-browser-fixture", "Isolated test fixture", False
     )
     credentials.read = (
-        lambda: offline
-        if marker.exists()
+        lambda provider="tavily": offline
+        if marker.exists() and provider == "tavily"
         else credentials.Credential("", "None", False)
     )
-    credentials.write = lambda value: False
+    credentials.write = lambda value, provider="tavily": False
 
     class BlockNetwork:
         def __init__(self, *args):

@@ -10,7 +10,7 @@ from ..workspace.verification import Body
 from ..workspace.queries import Target
 from ..research import jobs
 from ..source import now
-from .classify import OBJECTIVES, professional_listing
+from .classify import OBJECTIVES, directory, professional_listing
 
 
 class Plan(Body):
@@ -154,14 +154,22 @@ def trace(db, jid):
     ):
         item = dict(r)
         item["assessment"] = json.loads(item["assessment"])
-        if professional_listing(r["domain"], r["title"] or "") and r[
-            "classification"
-        ] in ("HEALTH_SYSTEM", "UNKNOWN", "OFFICIAL_BRANCH", "OFFICIAL_ORGANIZATION"):
+        if directory(r["domain"], r["title"] or "") and r["classification"] in (
+            "HEALTH_SYSTEM",
+            "UNKNOWN",
+            "OFFICIAL_BRANCH",
+            "OFFICIAL_ORGANIZATION",
+        ):
             item["assessment"]["reasons"].append(
-                "Reclassified as a professional directory during review. Context only."
+                "Reclassified as a directory during review. Context only."
             )
-            item["classification"] = "PROFESSIONAL_DIRECTORY"
-            item["assessment"].update(kind=item["classification"], authority=40)
+            professional = professional_listing(r["domain"] or "", r["title"] or "")
+            item["classification"] = (
+                "PROFESSIONAL_DIRECTORY" if professional else "THIRD_PARTY_DIRECTORY"
+            )
+            item["assessment"].update(
+                kind=item["classification"], authority=40 if professional else 22
+            )
             if item["assessment"]["outcome"] == "CONFIRMED_BRANCH":
                 item["assessment"]["outcome"] = "PROBABLE_BRANCH"
         item["excerpts"] = (

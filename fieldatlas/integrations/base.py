@@ -60,3 +60,19 @@ class SearchProvider(Protocol):
 
     def get_capabilities(self) -> set[Capability]:
         ...
+
+
+@dataclass(frozen=True)
+class ReasoningResult:
+    output: str
+    inputs: int
+    cached: int
+    outputs: int
+    usd: float
+
+
+class ReasoningProvider(Protocol):
+    def reason(
+        self, model: str, instructions: str, evidence: dict, schema: dict
+    ) -> ReasoningResult:
+        ...

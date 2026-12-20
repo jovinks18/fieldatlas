@@ -3,6 +3,7 @@ from contextlib import closing
 import json
 import time
 from uuid import uuid4
+from urllib.parse import urlsplit
 
 from ..source import now
 from ..workspace.state import log
@@ -256,11 +257,9 @@ def worker(ws, stop):
 
 
 def summary(db, sha):
-    from ..discovery.classify import professional_listing
+    from ..discovery.classify import directory as directory_listing
 
-    db.create_function(
-        "professional_listing", 2, professional_listing, deterministic=True
-    )
+    db.create_function("directory_listing", 2, directory_listing, deterministic=True)
     return [
         dict(r)
         for r in db.execute(
@@ -269,10 +268,10 @@ def summary(db, sha):
        (SELECT sum(actual) FROM provider_usage WHERE job=j.id) reported,
        (SELECT coalesce(sum(estimated),0) FROM provider_usage WHERE job=j.id) estimated,
        (SELECT count(*) FROM discovery_results dr JOIN discovery_queries dq ON dr.query_id=dq.id WHERE dq.job=j.id) candidates,
-       (SELECT count(distinct domain) FROM discovery_results dr WHERE classification LIKE 'OFFICIAL_%' AND query_id IN(SELECT id FROM discovery_queries WHERE job=j.id)) official,
+       (SELECT count(distinct domain) FROM discovery_results dr WHERE classification LIKE 'OFFICIAL_%' AND NOT directory_listing(domain,title) AND query_id IN(SELECT id FROM discovery_queries WHERE job=j.id)) official,
        (SELECT count(*) FROM discovery_results dr JOIN discovery_queries dq ON dr.query_id=dq.id
           WHERE dq.job=j.id AND json_extract(dr.assessment,'$.outcome')='CONFIRMED_BRANCH'
-          AND NOT professional_listing(dr.domain,coalesce(dr.title,''))) matched,
+          AND NOT directory_listing(dr.domain,coalesce(dr.title,''))) matched,
        (SELECT count(*) FROM research_sources rs WHERE rs.job=j.id AND rs.metadata!='null') retrieved,
        count(p.id) proposals,count(p.conflict) conflicts,count(distinct s.id) sources,
        count(p.id) FILTER(WHERE NOT EXISTS (SELECT 1 FROM research_reviews r WHERE r.proposal=p.id
@@ -287,12 +286,21 @@ def summary(db, sha):
 
 def directory_evidence(db, source):
     """Recheck authority at read and review time. Historical rows stay immutable."""
-    from ..discovery.classify import professional_listing
+    from ..discovery.classify import directory as directory_listing
 
     r = db.execute(
-        "SELECT domain,title FROM discovery_results WHERE source=?", [source]
+        """SELECT r.domain,r.title,r.classification,s.metadata FROM research_sources s
+          LEFT JOIN discovery_results r ON r.source=s.id WHERE s.id=?""",
+        [source],
     ).fetchone()
-    return bool(r and professional_listing(r["domain"], r["title"] or ""))
+    if not r:
+        return False
+    page = json.loads(r["metadata"] or "null")
+    return bool(
+        (r["classification"] or "").endswith("DIRECTORY")
+        or directory_listing(r["domain"], r["title"])
+        or (page and directory_listing(urlsplit(page["url"]).hostname, page["title"]))
+    )
 
 
 def source_details(db, job):

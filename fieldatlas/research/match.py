@@ -30,6 +30,15 @@ def line(value):
     return street(v)
 
 
+def address_agrees(a, v):
+    return bool(
+        line(v) == line(a["adr_ln_1"])
+        and re.search(r"\bHouston\b", v, re.I)
+        and re.search(r"\b(?:TX|Texas)\b", v, re.I)
+        and a["zip_code"][:5] in re.findall(r"\b\d{5}\b", v)
+    )
+
+
 def compare(a, page, shared=False):
     facts = page["facts"]
 
@@ -48,19 +57,10 @@ def compare(a, page, shared=False):
     )
     host = urlsplit(page["url"]).hostname
     domain = any(w in host for w in name if len(w) > 4)
-    target = line(a["adr_ln_1"])
     suite = unit(" ".join(filter(None, [a["adr_ln_1"], a["adr_ln_2"]])))
     addresses = values("address")
 
-    def agrees(v):
-        return (
-            line(v) == target
-            and re.search(r"\bHouston\b", v, re.I)
-            and re.search(r"\bTX\b|\bTexas\b", v, re.I)
-            and a["zip_code"][:5] in re.findall(r"\b\d{5}\b", v)
-        )
-
-    hits = [v for v in addresses if agrees(v)]
+    hits = [v for v in addresses if address_agrees(a, v)]
     same_unit = bool(suite and any(unit(v) == suite for v in hits))
     wrong_unit = bool(suite and any(unit(v) and unit(v) != suite for v in hits))
     branch_count = len({(line(v), unit(v)) for v in addresses})
@@ -115,7 +115,7 @@ def compare(a, page, shared=False):
         k, v = f["field"], f["value"]
         reason = check = verdict = None
         if k == "address":
-            if not agrees(v):
+            if not address_agrees(a, v):
                 reason = "Different street, city or ZIP. Check branch identity."
             elif suite and unit(v) and unit(v) != suite:
                 reason = "Different suite"

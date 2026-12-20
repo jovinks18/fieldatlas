@@ -1,3 +1,4 @@
+import { Intelligence } from "./Intelligence";
 import { History } from "./Discovery";
 import { useState, FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -67,13 +68,6 @@ type Detail = {
   evidence: Evidence[];
   branches: Site[];
   source: { origin: string; release: string };
-  brief: {
-    commercial_hypotheses: {
-      suggested_buyer_persona: string;
-      workflows_to_explore: Query;
-      discovery_questions: string[];
-    };
-  } | null;
   history: {
     seq: number;
     created_at: string;
@@ -290,8 +284,7 @@ export function AccountDetail({
       api<Detail>("/accounts/" + site.id + "?specialty=" + site.specialty),
   });
   const d = info.data,
-    r = d?.branches.find((b) => b.id === site.id) || site,
-    h = d?.brief?.commercial_hypotheses;
+    r = d?.branches.find((b) => b.id === site.id) || site;
   return (
     <Dialog title="Location details" close={close} drawer>
       {d ? (
@@ -328,6 +321,7 @@ export function AccountDetail({
                 </small>
               )}
             </div>
+            <Intelligence site={r} key={r.id + r.specialty} />
             <History site={r.id} research={research} />
             <h3>Observed facts</h3>
             {d.account.review_guidance.length > 0 && (
@@ -424,23 +418,6 @@ export function AccountDetail({
                 </div>
               ))}
             </section>
-            {h && (
-              <section className="hypotheses">
-                <h3>Workflow hypotheses</h3>
-                <p>Suggested role · {h.suggested_buyer_persona}</p>
-                {Object.entries(h.workflows_to_explore).map(([k, v]) => (
-                  <p key={k}>
-                    <b>{k}</b> — {v}
-                  </p>
-                ))}
-                <h3>Discovery questions</h3>
-                <ol>
-                  {h.discovery_questions.map((q) => (
-                    <li key={q}>{q}</li>
-                  ))}
-                </ol>
-              </section>
-            )}
             <section>
               <h3>Associated locations · {d.branches.length - 1}</h3>
               {d.branches

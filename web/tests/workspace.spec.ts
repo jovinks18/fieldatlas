@@ -377,6 +377,17 @@ test("integration settings, missing credential and offline discovery review", as
     await page.reload();
     await page.locator(".namelink").first().click();
     await expect(page.getByText("Discovery sources")).toBeVisible();
+    const brief = page.locator(".intelligence");
+    await expect(
+      brief.getByRole("heading", { name: "Consolidated findings" }),
+    ).toBeVisible();
+    await expect(brief.locator("ol li")).toHaveCount(3);
+    await brief.locator("summary").first().click();
+    await expect(brief.locator(".original a").first()).toHaveAttribute(
+      "href",
+      /^https:\/\//,
+    );
+    await shot(page, "consolidated-findings");
     const history = page
       .locator("section")
       .filter({ has: page.getByRole("heading", { name: "Discovery sources" }) })
@@ -387,6 +398,7 @@ test("integration settings, missing credential and offline discovery review", as
     await history.getByText(/Human-approved/).scrollIntoViewIfNeeded();
     await shot(page, "discovery-history");
     await page.goto("/?page=settings");
+    await expect(page.getByText(/Paid inference disabled/)).toBeVisible();
     await page.getByRole("button", { name: "Test connection" }).click();
     await expect(page.locator(".connection")).toHaveText("Invalid Credentials");
     await shot(page, "integrations-error");

@@ -1,5 +1,20 @@
 # Fieldatlas · Houston office research
 
+## Milestone 5B · Consolidated evidence and account briefs
+
+[Results, example briefs and operating guide](MILESTONE_5B.md) · [Accounts](http://127.0.0.1:3000/?page=accounts) · [Integrations](http://127.0.0.1:3000/?page=settings)
+
+Use the existing 5A workspace with services stopped. Back up the SQLite state before the first run. The upgrade adds local settings and a reasoning ledger. The following commands use existing data and require no provider key.
+
+```sh
+cd /Users/jovin/Desktop/fieldatlas
+sqlite3 -readonly data/workspace.sqlite ".backup data/workspace-$(date +%Y%m%d-%H%M%S).sqlite"
+make consolidate
+FIELDATLAS_ALLOW_PAID_OPENAI=0 make dev
+```
+
+Open a location in Accounts. Expand **Consolidated findings** to inspect proposal values, source links, branch reasoning and disagreements. Use **Research** for individual decisions. The local report writes `outputs/consolidation/briefs.md` and `briefs.json`. It excludes legacy manual research jobs. The historical setup and live search instructions below are unnecessary for this upgrade.
+
 ## Milestone 5A · Integrations and automatic website discovery
 
 [Live validation](MILESTONE_5A_LIVE.md) · [Original delivery report](MILESTONE_5A.md) · [Implementation plan](MILESTONE_5A_PLAN.md) · [Settings](http://127.0.0.1:3000/?page=settings)
