@@ -89,7 +89,11 @@ class Tavily:
         if limit is not None and left is not None:
             usage = count(k.get("usage"))
             left = min(left, max(0, limit - usage)) if usage is not None else None
-        return Response([], remaining=left)
+        return Response(
+            [],
+            remaining=left,
+            allowance=min(cap, limit) if cap is not None and limit is not None else cap,
+        )
 
     def search(self, spec: Search):
         data = self._request(

@@ -2,7 +2,7 @@
 
 ## Milestone 5A · Integrations and automatic website discovery
 
-[Delivery report](MILESTONE_5A.md) · [Implementation plan](MILESTONE_5A_PLAN.md) · [Settings](http://127.0.0.1:3000/?page=settings)
+[Live validation](MILESTONE_5A_LIVE.md) · [Original delivery report](MILESTONE_5A.md) · [Implementation plan](MILESTONE_5A_PLAN.md) · [Settings](http://127.0.0.1:3000/?page=settings)
 
 Use Python 3.11, Node and Chrome as described below. The existing workspace already has its CMS data. For an empty checkout, follow the data setup under Milestone 3 first, including intelligence and geocoding. Stop local services with Ctrl+C before upgrading, building, running browser tests or using a maintenance command. Keep a backup of data/workspace.sqlite with the services stopped. Schema upgrades apply on opening the workspace.
 
@@ -50,6 +50,8 @@ make discovery-report
 make provider-usage
 make dev
 ```
+
+To reduce the pilot ceiling on an untested release, use `make discovery-pilot PILOT_CREDITS_PER_SITE=3` for up to 45 credits. The variable accepts 1–4. The blind pilot bypasses both search and page caches. Fieldatlas uses the lower of the provider balance and the monthly allowance after local reservations, which can be conservative across key changes.
 
 The [local report](outputs/discovery/report.json) separates unexecuted plans, historical manual pages and live traces. With no key, skip the pilot. For 401 check the credential source and rotate the key. For 429 wait for the cooldown and retest. For 432/433 check plan and key limits. For timeouts or partial results inspect prior queries and usage before retrying. A blocked page stays unresolved. Never bypass access restrictions. Keep one API process running at a time. Interrupted active jobs preserve partial results and require an explicit new search. Queued jobs on the same release resume at startup.
 

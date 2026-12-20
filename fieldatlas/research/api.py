@@ -197,7 +197,11 @@ def decide(
         saved=save,
         reason="Review ledger only. No score-bearing branch check.",
     )
-    if body.action == "ACCEPT" and p["check_type"] in ("public_address", "telephone"):
+    if (
+        body.action == "ACCEPT"
+        and p["check_type"] in ("public_address", "telephone")
+        and not jobs.directory_evidence(db, p["source"])
+    ):
         source = json.loads(p["metadata"])
         review = Review(
             source_url=source["url"],

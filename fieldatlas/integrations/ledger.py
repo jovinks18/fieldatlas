@@ -280,13 +280,19 @@ def request(db, cred, spec=None, job=None, retry=0):
                 [failure.status, NAME],
             )
         elif not spec:
+            # A usage snapshot may lag per-request credit receipts. Apply the
+            # stricter bound without subtracting overlapping usage twice.
+            remaining = response.remaining
+            if remaining is not None and response.allowance is not None:
+                local = status(db, cred)["monthly_used"]
+                remaining = min(remaining, max(0, response.allowance - local))
             db.execute(
                 """UPDATE integration_settings SET credential_id=?,status=?,validated=?,balance=?,balance_time=?,error=NULL,retry_after=NULL WHERE provider=?""",
                 [
                     cred.identity,
-                    "QUOTA_EXHAUSTED" if response.remaining == 0 else "CONNECTED",
+                    "QUOTA_EXHAUSTED" if remaining == 0 else "CONNECTED",
                     now(),
-                    response.remaining,
+                    remaining,
                     time.time(),
                     NAME,
                 ],

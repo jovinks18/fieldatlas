@@ -528,3 +528,153 @@ def test_different_address_cannot_verify(configured, monkeypatch):
     d = run(configured, submit(configured, PARAMS | {"credits": 1}))
     assert d["discovery"][0]["assessment"]["outcome"] == "CONFLICT"
     assert all(not f["check_type"] for f in d["sources"][0]["facts"])
+
+
+def test_suite_scoped_to_branch_street(configured):
+    a = configured[1].facts["orthopedic", SITE][0]
+    item = Result(
+        url=URL,
+        title="Test Group Houston",
+        rank=1,
+        excerpt="# Contact us Suite 500 elsewhere. 100 Test Blvd Suite 100 Houston TX 77001",
+    )
+    m = classify.classify(a, item, "branch")
+    assert "Same suite" in m["reasons"] and m["outcome"] != "CONFLICT"
+    distant = Result(
+        url="https://other.example/contact",
+        title="Test Group of Maine",
+        rank=1,
+        excerpt="Book an appointment",
+    )
+    assert not classify.classify(a, distant, "contact")["select"]
+
+
+def test_abbreviated_domain_requires_retrieved_corroboration(configured, monkeypatch):
+    monkeypatch.setitem(globals(), "HTML", HTML + b"<p>Request an Appointment</p>")
+    transport(
+        monkeypatch,
+        lambda req: httpx.Response(
+            200, json={"results": [HIT | {"url": "https://tg.example"}]}
+        ),
+    )
+    d = run(configured, submit(configured))
+    assert d["discovery"][0]["classification"] == "OFFICIAL_ORGANIZATION"
+    assert d["discovery"][0]["assessment"]["outcome"] == "CONFIRMED_BRANCH"
+    assert len(d["queries"]) == 1
+
+
+def test_slash_variant_checks_budget_and_never_retries_denied():
+    calls = []
+
+    def get(url):
+        if url.endswith("robots.txt"):
+            return 404, {}, b""
+        calls.append(url)
+        if url.endswith("denied"):
+            return 403, {}, b""
+        if not url.endswith("/"):
+            return 404, {}, b""
+        return page(url)
+
+    client = providers.PublicPages(get, lambda _: None)
+    budget = providers.Budget(4, redirect_guard=lambda dest: classify.canonical(dest))
+    assert client.get(URL, budget)[0] == URL + "/"
+    assert budget.requests == 3
+    with pytest.raises(providers.Failure, match="http_403"):
+        client.get(URL + "/denied", budget)
+    assert calls == [URL, URL + "/", URL + "/denied"]
+
+
+def test_contact_intent_not_boosted_by_footer(configured):
+    a = configured[1].facts["orthopedic", SITE][0]
+    site = "tg.example"
+
+    def assess(path, title):
+        result = Result(
+            title=title,
+            rank=1,
+            url="https://" + site + path,
+            excerpt="Houston Contact 2815550100",
+        )
+        return classify.classify(a, result, "contact", known=site)
+
+    assert not assess("/configs/main.php/unrelated", "Contact")["select"]
+    assert not assess("/medication", "Safety and choices")["select"]
+    assert (
+        assess("/contact", "Test Group")["score"]
+        > assess("/team", "Test Group")["score"]
+    )
+
+
+def test_doctor_profile_cannot_become_health_system(configured, monkeypatch):
+    c, ws, db = configured
+    a = ws.facts["orthopedic", SITE][0]
+    profile = "Test Group Houston :: Clinic/Hospital Profile"
+    entry = Result(url=URL, title=profile, excerpt=HIT["content"], rank=1)
+    assert classify.classify(a, entry, "branch")["kind"] == "PROFESSIONAL_DIRECTORY"
+    transport(monkeypatch, lambda req: httpx.Response(200, json={"results": [HIT]}))
+    job = submit(configured)
+    original = run(configured, job)
+    pid = original["sources"][0]["facts"][0]["id"]
+    with db:
+        db.execute(
+            "update discovery_results set title=?,classification='HEALTH_SYSTEM'",
+            [profile],
+        )
+    current = c.get(BASE + "research/" + job["id"]).json()
+    assert current["discovery"][0]["assessment"]["outcome"] == "PROBABLE_BRANCH"
+    assert jobs.summary(db, ws.sha)[0]["matched"] == 0
+    assert not any(f["check_type"] for f in current["sources"][0]["facts"])
+    preview = c.post(
+        BASE + "research/" + job["id"] + "/review/" + pid,
+        json=dict(action="ACCEPT", revision=0, version=0, notes="test only"),
+    ).json()
+    assert preview["before"] == preview["after"] and not preview["saved"]
+
+
+def test_regional_initials_require_full_name_and_brand(configured):
+    a = configured[1].facts["orthopedic", SITE][0] | {
+        "facility_name": "Example Clinical Group PLLC"
+    }
+    hit = Result(
+        url="https://ecgtx.example",
+        title="Example Clinical Group Houston TX | ECG",
+        rank=2,
+    )
+    assert classify.classify(a, hit, "organization")["kind"] == "OFFICIAL_ORGANIZATION"
+    assert (
+        classify.classify(
+            a,
+            hit.model_copy(update={"title": "Example Clinical Group Houston TX"}),
+            "organization",
+        )["kind"]
+        == "UNKNOWN"
+    )
+
+
+def test_hospitalist_title_is_not_a_health_system(configured):
+    a = configured[1].facts["orthopedic", SITE][0]
+    item = Result(
+        url="https://doctors.example/houston", title="Hospitalists in Houston", rank=2
+    )
+    assert classify.classify(a, item, "branch")["kind"] != "HEALTH_SYSTEM"
+
+
+def test_lagging_usage_does_not_restore_spent_credits(configured, monkeypatch):
+    c, ws, db = configured
+    counts = iter([0, 1, 3])
+
+    def send(req):
+        if req.method == "GET":
+            return httpx.Response(
+                200,
+                json={
+                    "key": {},
+                    "account": {"plan_limit": 100, "plan_usage": next(counts)},
+                },
+            )
+        return httpx.Response(200, json={"results": [HIT], "usage": {"credits": 1}})
+
+    transport(monkeypatch, send)
+    run(configured, submit(configured))
+    assert [c.post(PATH + "/test").json()["balance"] for _ in range(3)] == [99, 99, 97]

@@ -256,6 +256,11 @@ def worker(ws, stop):
 
 
 def summary(db, sha):
+    from ..discovery.classify import professional_listing
+
+    db.create_function(
+        "professional_listing", 2, professional_listing, deterministic=True
+    )
     return [
         dict(r)
         for r in db.execute(
@@ -266,7 +271,8 @@ def summary(db, sha):
        (SELECT count(*) FROM discovery_results dr JOIN discovery_queries dq ON dr.query_id=dq.id WHERE dq.job=j.id) candidates,
        (SELECT count(distinct domain) FROM discovery_results dr WHERE classification LIKE 'OFFICIAL_%' AND query_id IN(SELECT id FROM discovery_queries WHERE job=j.id)) official,
        (SELECT count(*) FROM discovery_results dr JOIN discovery_queries dq ON dr.query_id=dq.id
-          WHERE dq.job=j.id AND json_extract(dr.assessment,'$.outcome')='CONFIRMED_BRANCH') matched,
+          WHERE dq.job=j.id AND json_extract(dr.assessment,'$.outcome')='CONFIRMED_BRANCH'
+          AND NOT professional_listing(dr.domain,coalesce(dr.title,''))) matched,
        (SELECT count(*) FROM research_sources rs WHERE rs.job=j.id AND rs.metadata!='null') retrieved,
        count(p.id) proposals,count(p.conflict) conflicts,count(distinct s.id) sources,
        count(p.id) FILTER(WHERE NOT EXISTS (SELECT 1 FROM research_reviews r WHERE r.proposal=p.id
@@ -279,12 +285,25 @@ def summary(db, sha):
     ]
 
 
+def directory_evidence(db, source):
+    """Recheck authority at read and review time. Historical rows stay immutable."""
+    from ..discovery.classify import professional_listing
+
+    r = db.execute(
+        "SELECT domain,title FROM discovery_results WHERE source=?", [source]
+    ).fetchone()
+    return bool(r and professional_listing(r["domain"], r["title"] or ""))
+
+
 def source_details(db, job):
     result = []
     for row in db.execute(
         "SELECT * FROM research_sources WHERE job=? ORDER BY rowid", [job]
     ):
         item = dict(row)
+        directory = directory_evidence(db, row["id"])
+        if directory:
+            item["category"] = "Directory"
         item["priority"] = CATEGORIES.index(item["category"]) + 1
         for k in ("metadata", "match_info"):
             item[k] = json.loads(item[k])
@@ -294,6 +313,8 @@ def source_details(db, job):
             [row["id"]],
         ):
             fact = dict(p)
+            if directory:
+                fact.update(check_type=None, verdict=None)
             fact["signal"] = json.loads(p["signal"])
             fact["history"] = [
                 dict(r)

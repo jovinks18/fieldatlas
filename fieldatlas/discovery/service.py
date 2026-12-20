@@ -10,7 +10,7 @@ from ..workspace.verification import Body
 from ..workspace.queries import Target
 from ..research import jobs
 from ..source import now
-from .classify import OBJECTIVES
+from .classify import OBJECTIVES, professional_listing
 
 
 class Plan(Body):
@@ -154,6 +154,16 @@ def trace(db, jid):
     ):
         item = dict(r)
         item["assessment"] = json.loads(item["assessment"])
+        if professional_listing(r["domain"], r["title"] or "") and r[
+            "classification"
+        ] in ("HEALTH_SYSTEM", "UNKNOWN", "OFFICIAL_BRANCH", "OFFICIAL_ORGANIZATION"):
+            item["assessment"]["reasons"].append(
+                "Reclassified as a professional directory during review. Context only."
+            )
+            item["classification"] = "PROFESSIONAL_DIRECTORY"
+            item["assessment"].update(kind=item["classification"], authority=40)
+            if item["assessment"]["outcome"] == "CONFIRMED_BRANCH":
+                item["assessment"]["outcome"] = "PROBABLE_BRANCH"
         item["excerpts"] = (
             [
                 dict(p)

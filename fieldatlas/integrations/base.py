@@ -45,6 +45,7 @@ class Response:
     credits: int | None = None
     request_id: str | None = None
     remaining: int | None = None
+    allowance: int | None = None
 
 
 class SearchProvider(Protocol):

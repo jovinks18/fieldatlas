@@ -13,7 +13,7 @@ from ..research.match import compare, words
 from ..research.providers import Budget, Failure, EXCLUDED
 from ..source import now
 from ..workspace.state import log
-from .classify import canonical, classify, queries
+from .classify import canonical, classify, queries, professional_listing
 
 
 def knowledge(ws, db, job):
@@ -21,7 +21,7 @@ def knowledge(ws, db, job):
     d = ws.detail(db, job["specialty"], site)
     past = list(
         db.execute(
-            """SELECT s.url,s.category,s.error,s.match_info,s.metadata,j.finished FROM research_sources s
+            """SELECT s.url,s.category,s.error,s.match_info,s.metadata,j.finished,dr.domain,dr.title FROM research_sources s
          JOIN research_jobs j ON s.job=j.id LEFT JOIN discovery_results dr ON dr.source=s.id
          WHERE j.snapshot=? AND j.site=? AND (dr.id IS NULL OR json_extract(dr.assessment,'$.outcome')='CONFIRMED_BRANCH' OR s.error IS NOT NULL)
          ORDER BY j.created DESC""",
@@ -140,9 +140,15 @@ class Waterfall:
             if self.domain:
                 self.missing.discard("website")
         for row in past:
+            if row["domain"] and professional_listing(
+                row["domain"], row["title"] or ""
+            ):
+                continue
             try:
                 key = canonical(row["url"])
             except Failure:
+                continue
+            if self.refresh:
                 continue
             if row["error"]:
                 self.bad.add(key)
@@ -226,8 +232,10 @@ class Waterfall:
                         canonical(item.url)
                     except Failure:
                         continue
-                    if re.search(r"tvly-|\S+@\S+", item.title + item.excerpt, re.I):
+                    if re.search(r"tvly-|\S+@\S+", item.title, re.I):
                         continue
+                    if re.search(r"tvly-|\S+@\S+", item.excerpt, re.I):
+                        item = item.model_copy(update={"excerpt": ""})
                     hits.append(item)
                 state = "COMPLETED"
                 if not self.blind:
@@ -296,6 +304,17 @@ class Waterfall:
         self.pool.sort(key=lambda p: (-p[0], p[2].rank, p[3]))
         while self.pool:
             _, rid, hit, key, m = self.pool.pop(0)
+            if (
+                self.domain
+                and m["domain"] != self.domain
+                and m["outcome"] != "PROBABLE_BRANCH"
+            ):
+                with self.db:
+                    self.db.execute(
+                        "UPDATE discovery_results SET disposition='OTHER_DOMAIN' WHERE id=?",
+                        [rid],
+                    )
+                continue
             if key not in self.seen:
                 self.seen.add(key)
                 return rid, hit, m
@@ -351,6 +370,31 @@ class Waterfall:
                 else:
                     match = compare(self.a, page, self.shared)
             branch = match["outcome"] == "BRANCH"
+            # Initials and brand domains may share no literal token with a legal name.
+            # Require full title identity, a matching branch and first-party context
+            # on the retrieved home page. A directory listing cannot qualify.
+            legal = words(self.a["facility_name"] or "")
+            if (
+                branch
+                and m["kind"] == "UNKNOWN"
+                and m["outcome"] != "CONFLICT"
+                and not urlsplit(canonical(page["url"])).path
+                and len(legal) >= 2
+                and legal <= words(page["title"])
+                and not re.search(
+                    r"directory|reviews|find a doctor|best doctors", page["title"], re.I
+                )
+                and any(
+                    f["field"] == "appointment"
+                    and re.search(r"request|book|schedule|make", f["value"], re.I)
+                    for f in page["facts"]
+                )
+            ):
+                category = "Practice"
+                m.update(kind="OFFICIAL_ORGANIZATION", authority=90)
+                m["reasons"].append(
+                    "Homepage title, branch address and appointment invitation agree"
+                )
             addresses = [f for f in page["facts"] if f["field"] == "address"]
             if (
                 "Suite conflict" in match["reasons"]
@@ -432,10 +476,11 @@ class Waterfall:
                 self.budget,
             )
             self.db.execute(
-                "UPDATE discovery_results SET disposition=?,assessment=?,source=? WHERE id=?",
+                "UPDATE discovery_results SET disposition=?,assessment=?,classification=?,source=? WHERE id=?",
                 [
                     "FAILED" if err else "CACHED" if cached else "RETRIEVED",
                     json.dumps(m),
+                    m["kind"],
                     sid,
                     rid,
                 ],

@@ -253,6 +253,20 @@ class PublicPages:
                 self.next.get(u.hostname, 0), time.monotonic() + delay
             )
             code, h, data = self.request(url, budget, delay)
+            # Some indexes omit a required final slash. Retry this same logical
+            # page only on a literal 404, with normal robots and request limits.
+            if (
+                code == 404
+                and budget.redirect_guard
+                and u.path
+                and not u.path.endswith("/")
+                and "." not in u.path.rsplit("/", 1)[-1]
+                and not u.query
+            ):
+                dest = u._replace(path=u.path + "/").geturl()
+                budget.redirect_guard(dest)
+                url = dest
+                continue
             if code in (301, 302, 303, 307, 308):
                 dest = urljoin(url, h.get("location", ""))
                 v = validate(dest)

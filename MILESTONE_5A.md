@@ -1,6 +1,8 @@
 # Fieldatlas 5A · Integration manager and autonomous web discovery
 
-**Implemented and tested locally. Tavily has not been validated live.** The running API reported NOT_CONFIGURED, no environment or Keychain credential, and macOS Keychain available. No provider request or blind batch was recorded. A real provider test and independent evaluation are still needed before relying on automatic discovery.
+**Update** · [Live validation and pilot results](MILESTONE_5A_LIVE.md) supersede the original offline status below.
+
+At initial delivery, the running API reported NOT_CONFIGURED, no environment or Keychain credential, and macOS Keychain available. No provider request or blind batch was recorded. A real provider test and independent evaluation are still needed before relying on automatic discovery.
 
 [Operator guide](README.md) · [Pre-implementation audit and plan](MILESTONE_5A_PLAN.md) · [Local report](outputs/discovery/report.json) · [Open Integrations](http://127.0.0.1:3000/?page=settings)
 

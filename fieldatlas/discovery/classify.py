@@ -21,6 +21,11 @@ DIRECTORIES = (
     "vitals.com",
     "doximity.com",
     "npiprofile.com",
+    "opennpi.com",
+    "npino.com",
+    "medifind.com",
+    "superdoctors.com",
+    "practo.com",
 )
 THIRD = (
     "yelp.com",
@@ -116,6 +121,16 @@ def queries(a, operating="", objectives=OBJECTIVES):
             yield intent, text
 
 
+def professional_listing(host, title):
+    return any(host == d or host.endswith("." + d) for d in DIRECTORIES) or bool(
+        re.search(
+            r"\b(?:clinic/hospital profile|hospital profile|NPI [0-9]{10}|NPI registry|physician directory)\b",
+            title,
+            re.I,
+        )
+    )
+
+
 def classify(a, item, intent, known="", operating="", failed=False, shared=False):
     url = canonical(item.url)
     u = urlsplit(url)
@@ -147,6 +162,21 @@ def classify(a, item, intent, known="", operating="", failed=False, shared=False
         or (len(t) == 3 and t == host.split(".")[0])
         for t in tokens
     )
+    # Require the expanded name AND its initials in the title before using
+    # a regional acronym as a domain signal.
+    parts = [
+        w
+        for w in re.findall("[a-z0-9]+", (a["facility_name"] or "").lower())
+        if w not in ("llc", "pllc", "inc", "llp", "pa", "pc", "and", "of", "the")
+    ]
+    initials = "".join(w[0] for w in parts)
+    acronym = (
+        len(initials) >= 3
+        and initials in title
+        and overlap == 1
+        and host.split(".")[0] in (initials, initials + (a["state"] or "").lower())
+    )
+    domain_token = domain_token or acronym
     confirmed = bool(known and host == known)
     org = min(100, round(65 * overlap) + 25 * domain_token + 40 * confirmed)
     text = " ".join([item.title, item.excerpt, unquote(u.path).replace("-", " ")])
@@ -161,7 +191,16 @@ def classify(a, item, intent, known="", operating="", failed=False, shared=False
     state = bool(re.search(r"\b(tx|texas)\b", text, re.I))
     phone = bool(a["phone"] and a["phone"] in re.sub(r"\D", "", text))
     expected = unit(" ".join(filter(None, [a["adr_ln_1"], a["adr_ln_2"]])))
-    observed = unit(text)
+    # Snippets frequently include Markdown headings and other locations.
+    # Only consider a suite immediately following the target street.
+    adjacent = (
+        re.search(
+            r"\b" + re.escape(addr) + r" (?:STE|SUITE|UNIT) ([A-Z0-9]+)\b", normalized
+        )
+        if same
+        else None
+    )
+    observed = adjacent[1] if adjacent else ""
     collision = bool(same and expected and observed and expected != observed)
     exact_unit = bool(expected and observed == expected)
     specialist = SPECIALTY[a["target"]][:6] in text.lower().replace(
@@ -180,16 +219,28 @@ def classify(a, item, intent, known="", operating="", failed=False, shared=False
     path = bool(re.search(r"locat|branch|office|contact|clinic|houston", u.path, re.I))
     system = bool(
         re.search(
-            r"health system|hospital|healthcare system|medical center", item.title, re.I
+            r"\b(?:health system|hospital|healthcare system|medical center)\b", item.title, re.I
         )
     )
-    if is_host(SOCIAL):
+    # Don't mistake a site-wide header/footer in a search snippet for the
+    # purpose of a page. In particular, exclude script/config subpaths.
+    topic = item.title + " " + u.path.replace("-", " ")
+    business = re.search(
+        r"\b(contact|appointments?|location[s]?|insurance|referr?als?|forms?|book|hours|about|providers?|office[s]?|patient info)\b",
+        topic,
+        re.I,
+    )
+    if re.search(r"/(?:configs?|wp-admin|cgi-bin)/|\.php/", u.path, re.I) or (
+        confirmed and u.path and not overlap and not business and not same
+    ):
+        kind = "IRRELEVANT"
+    elif is_host(SOCIAL):
         kind = "SOCIAL_PROFILE"
     elif is_host(PRESS) or re.search(r"/(news|press|blog)/", u.path):
         kind = "NEWS_OR_MEDIA"
     elif host.endswith(".gov"):
         kind = "GOVERNMENT_DIRECTORY"
-    elif is_host(DIRECTORIES):
+    elif professional_listing(host, item.title):
         kind = "PROFESSIONAL_DIRECTORY"
     elif (
         is_host(THIRD)
@@ -218,21 +269,16 @@ def classify(a, item, intent, known="", operating="", failed=False, shared=False
         "THIRD_PARTY_DIRECTORY": 22,
         "UNKNOWN": 15,
     }.get(kind, 0)
-    purpose = bool(
-        re.search(
-            {
-                "branch": "location|contact|clinic",
-                "contact": "contact|appoint",
-                "referrals": "refer",
-                "insurance": "insurance|benefit",
-                "appointments": "appoint|book",
-            }.get(intent, intent),
-            text,
-            re.I,
-        )
-    )
+    intent_pattern = {
+        "branch": "location|contact|clinic",
+        "contact": "contact|appoint",
+        "referrals": "refer",
+        "insurance": "insurance|benefit",
+        "appointments": "appoint|book",
+    }.get(intent, intent)
+    purpose = bool(re.search(intent_pattern, topic, re.I))
     relevance = min(
-        100, 25 * purpose + 25 * specialist + 20 * city + 20 * same + 10 * path
+        100, 55 * purpose + 15 * specialist + 10 * city + 15 * same + 5 * path
     )
     score = (
         round(0.32 * org + 0.24 * branch + 0.28 * authority + 0.16 * relevance)
@@ -252,7 +298,8 @@ def classify(a, item, intent, known="", operating="", failed=False, shared=False
     reasons = [f"Name overlap {overlap:.0%}", kind.replace("_", " ").title()]
     for ok, desc in [
         (confirmed, "Known domain"),
-        (domain_token, "Distinct name in domain"),
+        (acronym, "Expanded name and initials agree with domain"),
+        (domain_token and not acronym, "Distinct name in domain"),
         (same, "Street matches"),
         (postal, "ZIP agrees"),
         (city, "Houston mentioned"),
@@ -261,11 +308,14 @@ def classify(a, item, intent, known="", operating="", failed=False, shared=False
         (a["group_count"] > 1, "Shared building"),
         (phone, "Shared phone" if shared else "Phone appears"),
         (specialist, "Specialty appears"),
-        (purpose, "Matches query intent"),
+        (purpose, "Title or path matches query intent"),
         (failed, "Prior retrieval failed"),
     ]:
         if ok:
             reasons.append(desc)
+    local = city or postal or same or phone
+    if not (confirmed or local):
+        reasons.append("No local address, city or matching telephone")
     return dict(
         kind=kind,
         domain=host,
@@ -278,6 +328,11 @@ def classify(a, item, intent, known="", operating="", failed=False, shared=False
         reasons=reasons,
         select=bool(
             authority
+            and (confirmed or local)
+            and (
+                kind not in ("PROFESSIONAL_DIRECTORY", "THIRD_PARTY_DIRECTORY")
+                or overlap >= 0.5
+            )
             and outcome != "NO_MATCH"
             and score >= 29
             and (org >= 30 or same or phone)

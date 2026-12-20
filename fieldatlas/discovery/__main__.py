@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from pathlib import Path
 from statistics import median
 import json
+import os
 import sys
 from urllib.parse import urlsplit
 from ..integrations import ledger
@@ -168,7 +169,9 @@ def report(db, ws):
         proposals=total("proposals"),
         workflow_signals=signals,
         flags=total("conflicts"),
-        failures=sum(bool(j["error"]) for j in runs),
+        failures=sum(j["status"] == "FAILED" for j in runs),
+        partial=sum(j["status"] == "PARTIAL" for j in runs),
+        jobs_with_errors=sum(bool(j["error"]) for j in runs),
         median_seconds=median(elapsed) if elapsed else None,
         total_worker_seconds=sum(elapsed),
         wall_seconds=(max(ends) - min(times)).total_seconds()
@@ -200,7 +203,9 @@ def report(db, ws):
     return result
 
 
-def pilot(db, ws):
+def pilot(db, ws, credits=4):
+    if not 1 <= credits <= 4:
+        raise ProviderError("Pilot credits per site must be between 1 and 4.")
     cohort = select(db)
     if len(cohort) != 15:
         raise ProviderError("INSUFFICIENT_COHORT")
@@ -214,7 +219,9 @@ def pilot(db, ws):
     if info["error"] or not info["ready"]:
         raise ProviderError(info["error"] or "No verified plan allowance")
     targets = {r["id"]: r["specialty"] for r in cohort}
-    plan = service.Plan(ids=list(targets), credits=4, permitted=True)
+    plan = service.Plan(
+        ids=list(targets), credits=credits, permitted=True, refresh=True
+    )
     with db:
         db.execute("BEGIN IMMEDIATE")
         if db.execute(
@@ -234,11 +241,15 @@ def main(cmd):
     ws = workspace()
     with closing(ws.open()) as db:
         if cmd == "pilot":
+            cap = os.environ.get("PILOT_CREDITS_PER_SITE", "4")
+            if cap not in ("1", "2", "3", "4"):
+                raise ProviderError("PILOT_CREDITS_PER_SITE must be 1, 2, 3 or 4.")
+            maximum = 15 * int(cap)
             print(
-                "Opt-in blind pilot · up to 60 basic search credits ($0.48 pay-as-you-go equivalent), plus non-search usage validation.",
+                f"Opt-in blind pilot · up to {maximum} basic search credits (${maximum*ledger.PRICE:.2f} pay-as-you-go equivalent), plus non-search usage validation.",
                 flush=True,
             )
-            pilot(db, ws)
+            pilot(db, ws, int(cap))
         elif cmd == "report":
             report(db, ws)
         elif cmd == "usage":
