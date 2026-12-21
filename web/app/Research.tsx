@@ -321,10 +321,30 @@ function Review({
   );
 }
 
+function ResearchFrame({
+  inline,
+  close,
+  children,
+}: {
+  inline: boolean;
+  close: () => void;
+  children: React.ReactNode;
+}) {
+  return inline ? (
+    <div className="researchPage scroll">{children}</div>
+  ) : (
+    <Dialog title="Account research" close={close}>
+      {children}
+    </Dialog>
+  );
+}
+
 export function Research({
+  inline = false,
   selection,
   close,
 }: {
+  inline?: boolean;
   selection: ResearchSelection;
   close: () => void;
 }) {
@@ -404,7 +424,7 @@ export function Research({
     },
   });
   return (
-    <Dialog title="Account research" close={close}>
+    <ResearchFrame inline={inline} close={close}>
       <div className="research">
         <ErrorLine error={index.error || detail.error || update.error} />
         {start ? (
@@ -673,12 +693,18 @@ export function Research({
                   </small>
                 </span>
                 <span>
-                  {j.stage || j.status} · {j.done}/{j.total} sources
+                  {inline
+                    ? nice((j.stage || j.status).replaceAll("_", " "))
+                    : j.stage || j.status}{" "}
+                  · {j.done}/{j.total} sources
                   <small>
-                    {j.error ||
-                      new Date(
-                        j.finished || j.started || j.created,
-                      ).toLocaleString()}
+                    {j.error
+                      ? inline
+                        ? j.error.replaceAll("_", " ").replaceAll(", ", " · ")
+                        : j.error
+                      : new Date(
+                          j.finished || j.started || j.created,
+                        ).toLocaleString()}
                   </small>
                 </span>
                 <span>
@@ -692,7 +718,7 @@ export function Research({
           </>
         )}
       </div>
-    </Dialog>
+    </ResearchFrame>
   );
 }
 
@@ -727,7 +753,7 @@ function Progress({ jobs }: { jobs: Job[] }) {
         {total("proposals")} proposals · {total("conflicts")} flags ·{" "}
         {total("estimated")} estimated credits ·{" "}
         {jobs.some((r) => r.reported !== null) ? total("reported") : "Unknown"}{" "}
-        reported · {jobs.filter((j) => j.error).length} errors
+        reported · {number(jobs.filter((j) => j.error).length, "error")}
       </small>
     </div>
   );

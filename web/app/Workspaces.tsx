@@ -41,8 +41,10 @@ const columns: ColumnDef<Site>[] = [
     header: "Location",
     cell: ({ row }) => (
       <>
-        {nice(row.original.address)} · {nice(row.original.city)},{" "}
-        {row.original.state}
+        {nice(row.original.address)}{" "}
+        <span className="locality">
+          {nice(row.original.city)}, {row.original.state}
+        </span>
       </>
     ),
   },
@@ -103,7 +105,15 @@ export function AccountsTable({
   const [show, setShow] = useState(false),
     [visible, visibility] = useState<VisibilityState>({});
   useEffect(() => {
-    visibility(JSON.parse(localStorage.getItem("fieldatlas.columns") || "{}"));
+    const saved = localStorage.getItem("fieldatlas.columns");
+    if (saved) visibility(JSON.parse(saved));
+    else if (window.innerWidth > 900)
+      visibility({
+        branches: false,
+        action: false,
+        concentration: false,
+        target_count: false,
+      });
   }, []);
   const table = useReactTable({
     columns,
@@ -169,7 +179,22 @@ export function AccountsTable({
                   />
                 </th>
                 {group.headers.map((h) => (
-                  <th key={h.id}>
+                  <th
+                    key={h.id}
+                    className={
+                      [
+                        "fit",
+                        "confidence",
+                        "coverage",
+                        "observed",
+                        "branches",
+                        "target_count",
+                        "concentration",
+                      ].includes(h.id)
+                        ? "numeric"
+                        : undefined
+                    }
+                  >
                     <button
                       onClick={() =>
                         update({

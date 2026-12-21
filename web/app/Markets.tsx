@@ -12,7 +12,7 @@ import {
   ChevronRight,
   Globe2,
 } from "lucide-react";
-import { api, Query, Dialog, ErrorLine, nice, labels } from "./core";
+import { api, Query, Dialog, ErrorLine, nice } from "./core";
 
 export const home = "postal:TX:HOUSTON";
 export const levels: Query = {
@@ -29,7 +29,7 @@ const scenarios: Query = {
   opportunity: "Maximum addressable opportunity",
   expansion: "Multi-location expansion",
 };
-const metrics: Query = {
+export const metrics: Query = {
   volume: "Eligible sites",
   concentration: "High fit",
   compactness: "Sites / 100 mi²",
@@ -55,7 +55,7 @@ export type Market = {
   kind: string;
   offices: number;
 };
-type Ranked = Market & {
+export type Ranked = Market & {
   area: number | null;
   score: number | null;
   eligible: number;
@@ -75,12 +75,13 @@ type Ranking = {
   source: string;
   release: string;
 };
-type Choose = (m: Market, page?: string) => void;
+export type Choose = (m: Market, page?: string) => void;
 type Shape = { label: string; state: string; path: string };
-const fmt = (n: number | null | undefined, d = 0) =>
+export const fmt = (n: number | null | undefined, d = 0) =>
   n == null ? "—" : n.toLocaleString("en-US", { maximumFractionDigits: d });
-const label = (m: Market) => (m.kind === "postal" ? nice(m.label) : m.label);
-const pct = (n: number, total: number) =>
+export const label = (m: Market) =>
+  m.kind === "postal" ? nice(m.label) : m.label;
+export const pct = (n: number, total: number) =>
   total ? Math.round((100 * n) / total) + "%" : "—";
 
 function stored(key: string): Market[] {
@@ -180,7 +181,7 @@ export function MarketSelector({
     </>
   );
 }
-function MarketSearch({
+export function MarketSearch({
   initial = "",
   close,
   choose,
@@ -276,7 +277,7 @@ function MarketSearch({
   );
 }
 
-function useRanks(
+export function useRanks(
   kind: string,
   specialty: string,
   scenario: string,
@@ -304,13 +305,46 @@ const colors = [
   "#265fbd",
   "#19428a",
 ];
-function Country({
+// Label the largest outline of each state. These are state labels, never practice pins.
+function labelPoint(path: string) {
+  let best = 0,
+    position: number[] = [];
+  for (const outline of path.split("M").slice(1)) {
+    const points = outline
+      .replace(/Z/g, "")
+      .split("L")
+      .map((pair) => pair.split(",").map(Number));
+    let area = 0,
+      x = 0,
+      y = 0;
+    points.forEach(([a, b], i) => {
+      const [c, d] = points[(i + 1) % points.length];
+      const k = a * d - b * c;
+      area += k;
+      x += (a + c) * k;
+      y += (b + d) * k;
+    });
+    if (Math.abs(area) > best) {
+      best = Math.abs(area);
+      position = [x / (3 * area), y / (3 * area)];
+    }
+  }
+  return best > 3350 ? position : null;
+}
+
+export function Country({
   states,
   selected,
+  coverage,
   drill,
 }: {
   states: Ranked[];
   selected: string;
+  coverage?: {
+    existing: Market[];
+    items: Ranked[];
+    highlight: (state: string) => void;
+  };
   drill: (m: Ranked) => void;
 }) {
   const boundaries = useQuery({
@@ -319,25 +353,39 @@ function Country({
   });
   const [hover, focus] = useState<Ranked | null>(null);
   const byState = new Map(states.map((s) => [s.state, s]));
+  const base = new Set(coverage?.existing.map((m) => m.state));
+  const recommended = new Set(coverage?.items.map((m) => m.state));
+  const stateClass = (key: string) =>
+    base.has(key)
+      ? recommended.has(key)
+        ? "both"
+        : "base"
+      : recommended.has(key)
+        ? "proposed"
+        : "outside";
   const values = states.flatMap((s) => (s.score == null ? [] : [s.score]));
   const min = Math.min(...values),
     max = Math.max(...values);
   return (
     <section className="panel country">
-      <div className="between">
-        <h2>United States</h2>
-        <span className="minor">STATE SCORES</span>
-      </div>
-      <div className="mapHint">
-        {hover ? (
-          <>
-            <b>{hover.label}</b> · {fmt(hover.score, 1)} score ·{" "}
-            {fmt(hover.eligible)} eligible sites
-          </>
-        ) : (
-          "Select a state to explore its city areas"
-        )}
-      </div>
+      {!coverage && (
+        <div className="between">
+          <h2>United States</h2>
+          <span className="minor">STATE SCORES</span>
+        </div>
+      )}
+      {!coverage && (
+        <div className="mapHint">
+          {hover ? (
+            <>
+              <b>{hover.label}</b> · {fmt(hover.score, 1)} score ·{" "}
+              {fmt(hover.eligible)} eligible sites
+            </>
+          ) : (
+            "Select a state to explore its city areas"
+          )}
+        </div>
+      )}
       <ErrorLine error={boundaries.error} />
       <svg
         role="group"
@@ -361,13 +409,25 @@ function Country({
               aria-label={"Explore " + s.label}
               tabIndex={0}
               fillRule="evenodd"
+              className={
+                coverage
+                  ? stateClass(s.state) +
+                    (selected === s.state ? " highlighted" : "")
+                  : undefined
+              }
               fill={shade}
               stroke={selected === s.state ? "#08254b" : "white"}
               strokeWidth={selected === s.state ? 4 : 1.8}
-              onMouseEnter={() => focus(m)}
+              onMouseEnter={() => {
+                focus(m);
+                coverage?.highlight(s.state);
+              }}
               onFocus={() => focus(m)}
               onBlur={() => focus(null)}
-              onMouseLeave={() => focus(null)}
+              onMouseLeave={() => {
+                focus(null);
+                coverage?.highlight("");
+              }}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
                   e.preventDefault();
@@ -377,22 +437,68 @@ function Country({
               onClick={() => drill(m)}
             >
               <title>
-                {s.label} · {fmt(m.score, 1)}
+                {coverage
+                  ? [
+                      s.label,
+                      ...coverage.items
+                        .filter((v) => v.state === s.state)
+                        .map(label),
+                    ].join(" · ")
+                  : s.label + " · " + fmt(m.score, 1)}
               </title>
             </path>
           );
         })}
+        {coverage &&
+          boundaries.data?.map((s) => {
+            if (stateClass(s.state) === "outside") return null;
+            const point = labelPoint(s.path);
+            return (
+              point && (
+                <text
+                  key={s.state}
+                  x={point[0]}
+                  y={point[1]}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                >
+                  {s.state}
+                </text>
+              )
+            );
+          })}
       </svg>
-      <div className="between">
-        <small>Census · 2017 boundaries</small>
-        <div className="marketLegend">
-          Lower
-          {colors.map((c) => (
-            <i key={c} style={{ background: c }} />
-          ))}
-          Higher
+      {coverage ? (
+        <div className="stateKey">
+          {base.size > 0 && (
+            <span>
+              <i className="base" />
+              Existing
+            </span>
+          )}
+          <span>
+            <i className="proposed" />
+            Recommended
+          </span>
+          {[...base].some((k) => k && recommended.has(k)) && (
+            <span>
+              <i className="both" />
+              Both
+            </span>
+          )}
         </div>
-      </div>
+      ) : (
+        <div className="between">
+          <small>Census · 2017 boundaries</small>
+          <div className="marketLegend">
+            Lower
+            {colors.map((c) => (
+              <i key={c} style={{ background: c }} />
+            ))}
+            Higher
+          </div>
+        </div>
+      )}
     </section>
   );
 }
@@ -573,16 +679,15 @@ export function Explorer({
   }
   return (
     <div className="explorer scroll">
-      <div className="explorerBody">
+      <div className="explorerBody marketWorkspace">
         <div className="between explorerHeading">
           <div>
             <h1>Market attractiveness</h1>
-            <p>Compare practice locations across the United States.</p>
           </div>
           <div className="between">
             <button
               className="primary"
-              onClick={() => update({ planner: "1" })}
+              onClick={() => update({ page: "explorer", planner: "1" })}
             >
               Expansion Planner <ArrowRight />
             </button>
@@ -751,7 +856,7 @@ type Difference = {
   zip_code: string;
   reason: string;
 };
-function HoustonScope({ choose }: { choose: Choose }) {
+export function HoustonScope({ choose }: { choose: Choose }) {
   const result = useQuery({
     queryKey: ["houston-scope"],
     queryFn: () =>
@@ -821,318 +926,5 @@ function HoustonScope({ choose }: { choose: Choose }) {
         </div>
       ))}
     </details>
-  );
-}
-
-type Allocation = {
-  items: (Ranked & {
-    new_orgs: number;
-    shared_orgs: number;
-    metros: string[];
-    regional: boolean;
-  })[];
-  new_sites: number;
-  new_orgs: number;
-  existing_sites: number;
-  total_sites: number;
-  total_orgs: number;
-  unassigned: number;
-  skipped: { label: string; sites: number; shared_metros: string[] }[];
-  weights: Record<string, number>;
-};
-export function ExpansionPlanner({
-  choose,
-  openMarket,
-  back,
-}: {
-  choose: Choose;
-  openMarket: (m: Market, specialty: string) => void;
-  back: () => void;
-}) {
-  const [existing, setExisting] = useState<Market[]>([
-    {
-      key: home,
-      kind: "postal",
-      label: "Houston, TX",
-      state: "TX",
-      offices: 0,
-    },
-  ]);
-  const [add, show] = useState(false),
-    [reps, setReps] = useState("7"),
-    [min, setMin] = useState("20"),
-    [orgMin, setOrgMin] = useState("1"),
-    [strategy, setStrategy] = useState("balanced"),
-    [states, setStates] = useState(""),
-    [targets, setTargets] = useState(
-      Object.keys(labels).filter((k) => k !== "all"),
-    );
-  const plan = {
-    existing: existing.map((m) => m.key),
-    strategy,
-    reps: +reps,
-    minimum: +min,
-    minimum_orgs: +orgMin,
-    specialties: targets,
-    states: states.toUpperCase().split(/[ ,]+/).filter(Boolean),
-  };
-  const query = useQuery({
-    queryKey: ["allocation", plan],
-    queryFn: () => api<Allocation>("/markets/expansion", "POST", plan),
-    retry: false,
-  });
-  const d = query.data;
-  return (
-    <div className="explorer scroll">
-      <div className="explorerBody planning">
-        <div className="between explorerHeading">
-          <div>
-            <h1>Expansion Planner</h1>
-            <p>
-              Allocate one city area per representative across distinct markets.
-            </p>
-          </div>
-          <button className="outline" onClick={back}>
-            Back to rankings
-          </button>
-        </div>
-        <div className="planGrid">
-          <div className="panel setupPlan">
-            <h2>Territory settings</h2>
-            <div>
-              <h3>Existing markets</h3>
-              {existing.map((m) => (
-                <button
-                  className="planChip"
-                  key={m.key}
-                  onClick={() =>
-                    setExisting(existing.filter((v) => v.key !== m.key))
-                  }
-                >
-                  {label(m)} · {levels[m.kind]} <X />
-                </button>
-              ))}
-              <button className="addMarket" onClick={() => show(true)}>
-                + Add market
-              </button>
-            </div>
-            <div className="pair">
-              <label>
-                New reps
-                <input
-                  type="number"
-                  min="1"
-                  max="50"
-                  value={reps}
-                  onChange={(e) => setReps(e.target.value)}
-                />
-              </label>
-              <label>
-                Min. eligible sites
-                <input
-                  type="number"
-                  min="1"
-                  value={min}
-                  onChange={(e) => setMin(e.target.value)}
-                />
-              </label>
-            </div>
-            <label>
-              Min. eligible organizations
-              <input
-                type="number"
-                min="1"
-                value={orgMin}
-                onChange={(e) => setOrgMin(e.target.value)}
-              />
-            </label>
-            <label>
-              Commercial strategy
-              <select
-                value={strategy}
-                onChange={(e) => setStrategy(e.target.value)}
-              >
-                <option value="balanced">Balanced</option>
-                <option value="concentrated">High density</option>
-                <option value="opportunity">Maximum opportunity</option>
-                <option value="regional">Regional expansion</option>
-              </select>
-            </label>
-            <fieldset>
-              <legend>Target specialties</legend>
-              {Object.entries(labels)
-                .filter(([k]) => k !== "all")
-                .map(([k, v]) => (
-                  <label className="check" key={k}>
-                    <input
-                      type="checkbox"
-                      checked={targets.includes(k)}
-                      onChange={(e) =>
-                        setTargets(
-                          e.target.checked
-                            ? [...targets, k]
-                            : targets.filter((t) => t !== k),
-                        )
-                      }
-                    />
-                    {v}
-                  </label>
-                ))}
-            </fieldset>
-            <label>
-              Limit to states
-              <input
-                placeholder="All states · e.g. TX, AZ"
-                value={states}
-                onChange={(e) => setStates(e.target.value)}
-              />
-            </label>
-            <p>
-              Uses CMS eligibility and national city-area scores.{" "}
-              {strategy === "regional"
-                ? "Existing states come first, then balanced score."
-                : ""}{" "}
-              {targets.length === 2
-                ? "Territory opens with all specialties. "
-                : ""}
-              Coverage counts unique group-locations and organizations by CMS
-              ID.
-            </p>
-          </div>
-          <div className="planOutput">
-            <ErrorLine error={query.error} />
-            {query.isLoading && <p>Matching eligible practices…</p>}
-            {d && (
-              <>
-                <div className="planStats panel">
-                  {[
-                    [d.items.length + " / " + reps, "Reps allocated"],
-                    [fmt(d.new_sites), "New locations"],
-                    [fmt(d.new_orgs), "New organizations"],
-                    [fmt(d.total_sites), "Total locations"],
-                  ].map(([n, title]) => (
-                    <div key={title}>
-                      <strong>{n}</strong>
-                      <p>{title}</p>
-                    </div>
-                  ))}
-                </div>
-                <section className="panel">
-                  <div className="between">
-                    <h2>Recommended markets</h2>
-                    <small>One pick per represented metro</small>
-                  </div>
-                  {d.unassigned > 0 && (
-                    <p>
-                      {d.unassigned} unfilled. Widen your geography or lower the
-                      minimum.
-                    </p>
-                  )}
-                  <div className="scroll">
-                    <table className="planTable">
-                      <thead>
-                        <tr>
-                          <th>City area</th>
-                          <th>Score</th>
-                          <th>Sites</th>
-                          <th>Orgs</th>
-                          <th>New orgs</th>
-                          <th>Selection rationale</th>
-                          <th />
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {d.items.map((m, i) => (
-                          <tr key={m.key}>
-                            <td>
-                              <b>
-                                {i + 1}. {m.label}
-                              </b>
-                            </td>
-                            <td>
-                              <span className="scorePill">
-                                {fmt(m.score, 1)}
-                              </span>
-                            </td>
-                            <td>{m.eligible}</td>
-                            <td>{m.orgs}</td>
-                            <td
-                              title={
-                                m.shared_orgs + " organizations already counted"
-                              }
-                            >
-                              {m.new_orgs}
-                            </td>
-                            <td>
-                              {m.regional ? "In region · " : ""}
-                              {m.high_count} high fit · {fmt(m.density, 1)} /
-                              100 mi²
-                              {!m.metros.length ? " · Metro unknown" : ""}
-                            </td>
-                            <td>
-                              <button
-                                aria-label={"Open " + m.label}
-                                title={
-                                  targets.length === 2
-                                    ? "Open territory with all specialties"
-                                    : "Open territory"
-                                }
-                                onClick={() =>
-                                  openMarket(
-                                    m,
-                                    targets.length === 1 ? targets[0] : "all",
-                                  )
-                                }
-                              >
-                                <ArrowRight />
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <p>
-                    Score weights ·{" "}
-                    {Object.entries(d.weights)
-                      .map(([k, w]) => metrics[k] + " " + w + "%")
-                      .join(" · ")}
-                  </p>
-                </section>
-                <details className="panel scopeNote">
-                  <summary>
-                    {d.skipped.length} markets excluded for overlap ·{" "}
-                    {fmt(d.total_orgs)} distinct organizations across all
-                    territories
-                  </summary>
-                  <p>
-                    Skip existing sites and any shared assigned metro.
-                    Organizations with separate branches count once in combined
-                    coverage. Metro boundaries are estimated from ZIP areas.
-                  </p>
-                  {d.skipped.map((v) => (
-                    <p key={v.label}>
-                      {v.label} · {v.sites} existing sites ·{" "}
-                      {v.shared_metros.join(", ")}
-                    </p>
-                  ))}
-                </details>
-                <HoustonScope choose={choose} />
-              </>
-            )}
-          </div>
-        </div>
-        {add && (
-          <MarketSearch
-            close={() => show(false)}
-            choose={(m) => {
-              show(false);
-              if (!existing.some((x) => x.key === m.key))
-                setExisting([...existing, m]);
-            }}
-          />
-        )}
-      </div>
-    </div>
   );
 }

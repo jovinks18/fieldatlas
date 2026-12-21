@@ -269,7 +269,7 @@ aside button.active,
 .source small {
   display: block;
 }
-.collapse {
+.collapseSidebar {
   font-size: 12px;
 }
 .hamb,
@@ -1164,7 +1164,7 @@ dialog footer {
     z-index: 18;
     background: #14213642 !important;
   }
-  .collapse {
+  .collapseSidebar {
     display: none;
   }
   .topbar {

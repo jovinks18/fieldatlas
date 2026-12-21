@@ -7,9 +7,27 @@ async function shot(page: Page, name: string) {
   });
 }
 async function nav(page: Page, label: string) {
-  if (await page.locator(".hamb").isVisible())
-    await page.locator(".hamb").click();
-  await page.locator("nav").getByTitle(label).click();
+  async function sidebar() {
+    if (!(await page.locator("aside").isVisible()))
+      await page.locator(".hamb").click();
+  }
+  await sidebar();
+  const target = page.locator("aside").getByTitle(label, { exact: true });
+  if (!(await target.isVisible())) {
+    const sales = [
+      "My Territory",
+      "Accounts",
+      "My Day",
+      "Saved Lists",
+    ].includes(label);
+    await page
+      .getByRole("button", {
+        name: sales ? "Sales workspace" : "GTM workspace",
+      })
+      .click();
+    await sidebar();
+  }
+  await target.click();
 }
 test("territory selection, clustering and named list lifecycle", async ({
   page,
@@ -43,7 +61,7 @@ test("territory selection, clustering and named list lifecycle", async ({
   await page.locator(".bulk").getByText("Research").click();
   await expect(page.getByRole("dialog")).toContainText("2 selected locations");
   await page.keyboard.press("Escape");
-  await nav(page, "Territory");
+  await nav(page, "My Territory");
   await expect(page.locator(".card input:checked")).toHaveCount(2);
   await page.locator(".marker.cluster").first().click();
   await expect(page.locator(".mapopen"))
@@ -56,7 +74,7 @@ test("territory selection, clustering and named list lifecycle", async ({
   await page.getByLabel("List name").fill("Houston field review");
   await page.getByText("Save locations", { exact: true }).click();
   await expect(page.getByText("List saved")).toBeVisible();
-  await nav(page, "Saved lists");
+  await nav(page, "Saved Lists");
   await expect(page.locator(".savedhome")).toContainText("2 locations");
   await shot(page, "saved-lists");
   await page.locator(".savedhome button").first().click();
@@ -184,7 +202,7 @@ for (const [width, height] of [
       "Accounts",
       "Verification",
       "Strategy",
-      "Saved lists",
+      "Saved Lists",
     ]) {
       await nav(page, section);
       await expect(
@@ -192,7 +210,7 @@ for (const [width, height] of [
           .locator(
             section === "Strategy"
               ? ".rankrow"
-              : section === "Saved lists"
+              : section === "Saved Lists"
                 ? ".savedhome"
                 : "tbody tr",
           )
@@ -288,7 +306,7 @@ test("research, compare and review a cached public branch with isolated state", 
   await shot(page, "research-mobile");
   await expect(
     page
-      .getByRole("dialog", { name: "Account research" })
+      .locator(".researchPage")
       .evaluate((e) => e.scrollWidth <= e.clientWidth),
   ).resolves.toBeTruthy();
 });
@@ -410,7 +428,7 @@ test("integration settings, missing credential and offline discovery review", as
 test("market explorer, geographic search, comparison and scoped territory", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/?page=explorer");
   const chooser = page.getByRole("button", { name: "Choose market" });
   await expect(page.locator(".country path")).toHaveCount(51);
   await expect(page.locator(".rankedMarkets tbody tr").first()).toBeVisible();
@@ -474,7 +492,7 @@ test("market explorer, geographic search, comparison and scoped territory", asyn
     page.getByText("Recently opened", { exact: true }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
-  await nav(page, "Market Explorer");
+  await nav(page, "Markets");
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator(".country path")).toHaveCount(51);
   expect(
@@ -487,7 +505,7 @@ test("expansion allocation, reconciliation and regional preferences", async ({
   page,
 }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Expansion Planner" }).click();
+  await nav(page, "Expansion Planner");
   await expect(page.locator(".planTable tbody tr")).toHaveCount(7);
   await expect(page.locator(".scopeNote").last()).toContainText(
     "Houston scope",
@@ -538,4 +556,80 @@ test("my day from accounts, persisted selection, simulation and brief", async ({
   await page.getByText("Edit plan").click();
   await page.getByRole("button", { name: "Clear day" }).click();
   await expect(page.getByText("No stops selected")).toBeVisible();
+});
+
+test("founder overview shares the allocation, keeps commercial and readiness data separate", async ({
+  page,
+}) => {
+  const detailed: string[] = [];
+  page.on("request", (req) => {
+    if (
+      /api\/v1\/(accounts|verification|map|research|discovery)/.test(req.url())
+    )
+      detailed.push(req.url());
+  });
+  await page.goto("/");
+  await expect(page.locator("nav [aria-current]")).toHaveText("Overview");
+  await expect(page.locator(".overviewTable tbody tr")).toHaveCount(7);
+  const stateRows = await (
+    await page.request.get("/api/v1/markets?kind=state&limit=60")
+  ).json();
+  const eligible = stateRows.items.reduce(
+    (sum: number, s: { eligible: number }) => sum + s.eligible,
+    0,
+  );
+  await expect(page.locator(".founderMetrics dd").first()).toHaveText(
+    eligible.toLocaleString("en-US"),
+  );
+  const top = await page
+    .locator(".overviewTable tbody tr")
+    .first()
+    .locator("td button")
+    .last()
+    .getAttribute("title");
+  const orgs = await page.locator(".founderMetrics dd").last().innerText();
+  await page.getByRole("button", { name: "Adjust strategy" }).click();
+  await expect(page.locator(".planTable tbody tr")).toHaveCount(7);
+  await expect(page.locator(".founderMetrics dd").last()).toHaveText(orgs);
+  await expect(page.locator(".execution")).toContainText("unknown");
+  await page.getByLabel("New reps").fill("3");
+  await page.getByLabel("Limit to states").fill("TX");
+  await expect(page.locator(".planTable tbody tr")).toHaveCount(3);
+  await expect(page.locator(".planTable tbody tr").first()).toContainText(
+    ", TX",
+  );
+  expect(detailed).toEqual([]);
+  await page.getByLabel("Check market readiness").selectOption({ index: 1 });
+  await expect(page.locator(".readyLine")).toContainText("visit ready");
+  await nav(page, "Overview");
+  await page.reload();
+  await expect(page.locator(".overviewTable tbody tr")).toHaveCount(3);
+  await page.getByRole("button", { name: "Compare markets" }).click();
+  await expect(page.locator(".marketFocus h2")).toHaveCount(2);
+  await nav(page, "Expansion Planner");
+  await page.getByRole("button", { name: "Reset", exact: true }).click();
+  await expect(page.locator(".planTable tbody tr")).toHaveCount(7);
+  await nav(page, "Overview");
+  await page.getByTitle(top!, { exact: true }).click();
+  await expect(page.locator("nav [aria-current]")).toHaveText("My Territory");
+  await expect(page.locator(".card").first()).toBeVisible();
+});
+test("workspace switch restores sales filters and legacy market routes", async ({
+  page,
+}) => {
+  await page.goto("/?page=accounts&specialty=orthopedic&q=BHS&mapped=true");
+  await expect(page.locator(".namelink").first()).toBeVisible();
+  await page.getByRole("button", { name: "GTM workspace" }).click();
+  await expect(page.locator(".overviewTable tbody tr")).toHaveCount(7);
+  await page.reload();
+  await page.getByRole("button", { name: "Sales workspace" }).click();
+  await expect(page.locator(".search input")).toHaveValue("BHS");
+  await expect(page).toHaveURL(/mapped=true/);
+  await page.goto("/?market=city:5363000");
+  await expect(page.locator(".marketFocus h2")).toContainText("Seattle");
+  await page.goto("/?page=explorer&planner=1");
+  await expect(page.locator(".planControls")).toBeVisible();
+  await page.getByTitle("Collapse sidebar").click();
+  await page.getByRole("button", { name: "Sales workspace" }).click();
+  await expect(page.locator("nav[aria-label=Sales]")).toBeVisible();
 });

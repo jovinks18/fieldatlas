@@ -10,6 +10,10 @@ import {
 } from "@tanstack/react-query";
 import {
   Globe2,
+  LayoutDashboard,
+  Layers3,
+  BriefcaseBusiness,
+  Compass,
   CalendarDays,
   ArrowDownWideNarrow,
   Bookmark,
@@ -53,14 +57,8 @@ import {
   Empty,
 } from "./core";
 import { AccountsTable, Strategy } from "./Workspaces";
-import {
-  MarketSelector,
-  Explorer,
-  ExpansionPlanner,
-  Market,
-  home,
-  remember,
-} from "./Markets";
+import { MarketSelector, Explorer, Market, home, remember } from "./Markets";
+import { Overview, ExpansionPlanner } from "./Founder";
 import { AccountDetail } from "./Detail";
 import type { ResearchSelection } from "./Research";
 import { addDay } from "./daySelection";
@@ -70,16 +68,38 @@ const Research = dynamic(() => import("./Research").then((m) => m.Research), {
   ssr: false,
 });
 const TerritoryMap = dynamic(() => import("./Map"), { ssr: false });
-const nav = [
-  ["explorer", "Market Explorer", Globe2],
-  ["territory", "Territory", MapIcon],
-  ["accounts", "Accounts", Table2],
-  ["day", "My Day", CalendarDays],
-  ["verification", "Verification", ClipboardCheck],
-  ["strategy", "Strategy", ChartNoAxesCombined],
-  ["lists", "Saved lists", Bookmark],
-  ["settings", "Settings", Settings],
-] as const;
+const workspaces = {
+  gtm: [
+    ["overview", "Overview", LayoutDashboard],
+    ["explorer", "Markets", Globe2],
+    ["planner", "Expansion Planner", Layers3],
+    ["strategy", "Strategy", ChartNoAxesCombined],
+    ["research", "Research", SearchCheck],
+    ["verification", "Verification", ClipboardCheck],
+  ],
+  sales: [
+    ["territory", "My Territory", MapIcon],
+    ["accounts", "Accounts", Table2],
+    ["day", "My Day", CalendarDays],
+    ["lists", "Saved Lists", Bookmark],
+  ],
+} as const;
+type Space = keyof typeof workspaces;
+function pageFor(q: Query) {
+  if (q.planner && (!q.page || q.page === "explorer")) return "planner";
+  return (
+    q.page ||
+    (q.market || q.region || q.level || q.compare || q.scenario || q.specialty
+      ? "explorer"
+      : "overview")
+  );
+}
+function spaceFor(q: Query): Space {
+  return workspaces.sales.some(([key]) => key === pageFor(q)) ||
+    (q.page === "settings" && q.space === "sales")
+    ? "sales"
+    : "gtm";
+}
 const fields = [
   "min_fit",
   "max_fit",
@@ -331,7 +351,11 @@ function Workspace() {
   const [notice, notify] = useState("");
   const search = useRef<HTMLInputElement>(null),
     panel = useRef<HTMLDivElement>(null);
-  const page = q.page || "explorer",
+  const page = pageFor(q),
+    space = spaceFor(q),
+    nav = workspaces[space],
+    founder = page === "overview" || page === "planner",
+    simpleHeader = founder || page === "research",
     explorer = page === "explorer",
     territory = page === "territory",
     verification = page === "verification",
@@ -366,6 +390,14 @@ function Workspace() {
   useEffect(() => {
     function sync() {
       const next = Object.fromEntries(new URLSearchParams(location.search));
+      if (
+        !location.search &&
+        localStorage.getItem("fieldatlas.workspace") === "sales"
+      ) {
+        next.page = "territory";
+      }
+      // Resolve legacy market-only URLs before restoring the last selected market.
+      next.page = pageFor(next);
       if (!next.market && !next.region && !next.level) {
         const prev = localStorage.getItem("fieldatlas.market");
         if (prev) next.market = prev;
@@ -437,6 +469,7 @@ function Workspace() {
     enabled:
       loaded &&
       !explorer &&
+      !simpleHeader &&
       page !== "day" &&
       page !== "settings" &&
       page !== "strategy" &&
@@ -523,7 +556,73 @@ function Workspace() {
     rows.forEach((r) => (clean ? next.delete(r.id) : next.add(r.id)));
     pick(next);
   }
+  useEffect(() => {
+    if (!loaded || page === "settings") return;
+    sessionStorage.setItem(
+      "fieldatlas.view." + space,
+      new URLSearchParams(q).toString(),
+    );
+  }, [loaded, page, q, space]);
+  function replaceView(next: Query) {
+    const clear = Object.fromEntries(Object.keys(q).map((k) => [k, ""]));
+    update({ ...clear, ...next });
+    pick(new Set());
+    fail(false);
+  }
+  function switchSpace(target: Space) {
+    if (space === target && page !== "settings") return;
+    localStorage.setItem("fieldatlas.workspace", target);
+    const previous = Object.fromEntries(
+      new URLSearchParams(
+        sessionStorage.getItem("fieldatlas.view." + target) || "",
+      ),
+    );
+    const market =
+      q.market ||
+      (q.region || q.level ? "" : localStorage.getItem("fieldatlas.market")) ||
+      "";
+    if (previous.page && (previous.market || home) === (market || home)) {
+      replaceView(previous);
+    } else {
+      replaceView({
+        page: target === "gtm" ? "overview" : "territory",
+        market,
+        specialty: q.specialty || "all",
+      });
+    }
+  }
   function navigate(p: string, lid = "") {
+    if (p === "settings") {
+      replaceView({
+        page: p,
+        space,
+        market: q.market || "",
+        specialty: q.specialty || "",
+      });
+      return;
+    }
+    if (p === page && !lid && !(list && q.list_id)) {
+      toggleMobile(false);
+      return;
+    }
+    if (p === "planner" && explorer) {
+      update({ page: "explorer", planner: "1", offset: q.offset || "" });
+      return;
+    }
+    if (p === "explorer" && page === "planner") {
+      update({ page: "explorer", planner: "", offset: q.offset || "" });
+      return;
+    }
+    if (p === "overview" || p === "planner" || p === "explorer") {
+      replaceView({
+        page: p === "planner" ? "explorer" : p,
+        planner: p === "planner" ? "1" : "",
+        market: q.market || "",
+        specialty: q.specialty || "all",
+        scenario: q.scenario || "",
+      });
+      return;
+    }
     if (territory && p === "accounts") {
       update({ page: p });
       return;
@@ -583,30 +682,39 @@ function Workspace() {
           </svg>
           <strong>Fieldatlas</strong>
         </div>
-        <nav>
+        <div className="workspaceSwitch" role="group" aria-label="Workspace">
+          {(["gtm", "sales"] as const).map((k) => {
+            const Icon = k === "gtm" ? Compass : BriefcaseBusiness;
+            const name = k === "gtm" ? "GTM" : "Sales";
+            return (
+              <button
+                key={k}
+                title={name + " workspace"}
+                aria-label={name + " workspace"}
+                aria-pressed={space === k}
+                onClick={() => switchSpace(k)}
+              >
+                <Icon />
+                <span>{name}</span>
+              </button>
+            );
+          })}
+        </div>
+        <nav aria-label={space === "gtm" ? "GTM" : "Sales"}>
           {nav.map(([k, v, Icon]) => (
             <button
               key={k}
               title={v}
               className={page === k ? "active" : ""}
+              aria-current={page === k ? "page" : undefined}
               onClick={() => navigate(k)}
             >
               <Icon />
               <span>{v}</span>
             </button>
           ))}
-          <button
-            title="Research"
-            onClick={() => {
-              toggleMobile(false);
-              investigate({ ids: [], specialty: "all" });
-            }}
-          >
-            <SearchCheck />
-            <span>Research</span>
-          </button>
         </nav>
-        {!!lists.data?.length && (
+        {space === "sales" && !!lists.data?.length && (
           <div className="pinned">
             <small>Saved lists</small>
             {lists.data.slice(0, 7).map((l) => (
@@ -623,6 +731,14 @@ function Workspace() {
           </div>
         )}
         <div className="bottom">
+          <button
+            title="Settings"
+            className={page === "settings" ? "active" : ""}
+            onClick={() => navigate("settings")}
+          >
+            <Settings />
+            <span>Settings</span>
+          </button>
           <div className="source">
             <Database />
             <div>
@@ -630,7 +746,7 @@ function Workspace() {
             </div>
           </div>
           <button
-            className="collapse"
+            className="collapseSidebar"
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             onClick={() => {
               collapse(!collapsed);
@@ -646,7 +762,7 @@ function Workspace() {
         </div>
       </aside>
       <div className="work">
-        <header className="topbar">
+        <header className={"topbar" + (simpleHeader ? " compactHeader" : "")}>
           <button
             className="hamb"
             aria-label="Open navigation"
@@ -654,11 +770,25 @@ function Workspace() {
           >
             <Menu />
           </button>
-          <h2>{nav.find((n) => n[0] === page)?.[1]}</h2>
-          {page === "day" || (explorer && q.planner) ? (
-            <span className="market">
-              {page === "day" ? "Local road planning" : "Territory allocation"}
-            </span>
+          {simpleHeader && (
+            <div className="breadcrumb">
+              Akomi <ChevronRight /> GTM <ChevronRight />
+            </div>
+          )}
+          <h2>
+            {page === "settings"
+              ? "Settings"
+              : nav.find((n) => n[0] === page)?.[1]}
+          </h2>
+          {simpleHeader ? (
+            <div className="topContext">
+              <MarketSelector
+                market=""
+                choose={(m) => choose(m, "explorer", q.specialty || "all")}
+              />
+            </div>
+          ) : page === "day" ? (
+            <span className="market">Local road planning</span>
           ) : page === "settings" ? (
             <span className="market">Integrations</span>
           ) : (
@@ -718,13 +848,26 @@ function Workspace() {
             </>
           )}
         </header>
-        {page === "day" ? (
+        {!loaded ? null : page === "overview" ? (
+          <Overview
+            planner={() => navigate("planner")}
+            markets={(params) => replaceView({ page: "explorer", ...params })}
+            openMarket={(m, s) => choose(m, "territory", s)}
+          />
+        ) : page === "research" ? (
+          <Research
+            selection={{ ids: [], specialty: "all" }}
+            inline
+            close={() => navigate("overview")}
+          />
+        ) : page === "day" ? (
           <Day open={open} accounts={() => navigate("accounts")} />
-        ) : explorer && q.planner ? (
+        ) : page === "planner" ? (
           <ExpansionPlanner
             choose={(m) => choose(m, "territory", "all")}
             openMarket={(m, s) => choose(m, "territory", s)}
-            back={() => update({ planner: "" })}
+            verify={(m, s) => choose(m, "verification", s)}
+            back={() => navigate("explorer")}
           />
         ) : explorer ? (
           <Explorer q={q} choose={choose} update={update} />
