@@ -9,7 +9,7 @@ import {
   Square,
   SquareCheck,
 } from "lucide-react";
-import { Site, nice, number, Status } from "./core";
+import { Site, nice, statuses, Status } from "./core";
 
 type Props = {
   rows: Site[];
@@ -205,7 +205,7 @@ export default function TerritoryMap(props: Props) {
       </div>
       {hover && !shown.length && (
         <div className="hovername">
-          {nice(hover.name)} · {number(hover.fit)} fit
+          {nice(hover.name)} · {statuses[hover.readiness]}
         </div>
       )}
       {shown.length > 0 && (

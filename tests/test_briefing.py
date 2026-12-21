@@ -328,3 +328,13 @@ def test_no_play_no_network(local, offline, monkeypatch):
         == 409
     )
     assert db.execute("SELECT count(*) FROM brief_runs").fetchone()[0] == 0
+
+
+def test_sales_angle_requires_workflow_and_prioritizes_local_evidence():
+    branch = dict(scope="Branch", approved=False, support=1)
+    org = dict(scope="Organization", approved=True, support=3)
+    assert briefing.sales_angle({}) is None
+    assert briefing.sales_angle({"telephone": branch}) is None
+    for field in ("referral", "benefits", "authorization", "recall", "appointment"):
+        assert briefing.sales_angle({"telephone": org, field: branch}) == field
+    assert briefing.sales_angle({"appointment": org, "referral": branch}) == "referral"

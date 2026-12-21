@@ -79,7 +79,7 @@ test("territory selection, clustering and named list lifecycle", async ({
   await shot(page, "saved-lists");
   await page.locator(".savedhome button").first().click();
   await page.reload();
-  await expect(page.locator("tbody tr")).toHaveCount(2);
+  await expect(page.locator("tbody tr[data-site]")).toHaveCount(2);
   await shot(page, "list-detail");
   await page.getByText("Research list").click();
   await expect(page.getByRole("dialog")).toContainText("Research saved list");
@@ -89,7 +89,7 @@ test("territory selection, clustering and named list lifecycle", async ({
   await page.locator("dialog footer").getByText("Rename").click();
   await expect(page.locator(".listtitle")).toContainText("Reviewed locations");
   await page.locator('td button[aria-label^="Remove"]').first().click();
-  await expect(page.locator("tbody tr")).toHaveCount(1);
+  await expect(page.locator("tbody tr[data-site]")).toHaveCount(1);
   await page.getByText("Delete", { exact: true }).click();
   await page.getByRole("button", { name: "Delete list" }).click();
   await expect(page.locator(".savedhome")).toContainText("No lists yet");
@@ -99,26 +99,30 @@ test("table filters, persisted settings, scoring, strategy and verification prev
   page,
 }) => {
   await page.goto("/?page=accounts");
-  await expect(page.locator("tbody tr")).toHaveCount(35);
+  await expect(page.locator("tbody tr[data-site]")).toHaveCount(35);
   await shot(page, "accounts");
   await page.getByText("Organizations", { exact: true }).click();
-  await expect(page.locator("tbody tr")).toHaveCount(18);
+  await expect(page.locator("tbody tr[data-site]")).toHaveCount(18);
   await page.getByText("Locations", { exact: true }).click();
   await page.getByText("Columns", { exact: true }).click();
-  await page.getByLabel("Confidence", { exact: true }).uncheck();
+  await expect(
+    page.getByLabel("Confidence", { exact: true }),
+  ).not.toBeChecked();
+  await page.getByLabel("Coverage", { exact: true }).check();
   await page.keyboard.press("Escape");
   await page.reload();
-  await expect(page.locator("tbody tr")).toHaveCount(35);
+  await expect(page.locator("tbody tr[data-site]")).toHaveCount(35);
   await expect(page.locator("th").getByText("Confidence")).toHaveCount(0);
+  await expect(page.locator("th").getByText("Coverage")).toHaveCount(1);
   await page.locator(".search input").fill("BHS");
-  await expect(page.locator("tbody tr")).toHaveCount(5);
+  await expect(page.locator("tbody tr[data-site]")).toHaveCount(5);
   await page.getByText("Filters", { exact: true }).click();
   await page.getByLabel("Commercial fit min").fill("90");
   await page.getByLabel("Mapping").selectOption("true");
   await page.getByText("Apply filters").click();
-  await expect(page.locator("tbody tr")).toHaveCount(1);
+  await expect(page.locator("tbody tr[data-site]")).toHaveCount(1);
   await page.reload();
-  await expect(page.locator("tbody tr")).toHaveCount(1);
+  await expect(page.locator("tbody tr[data-site]")).toHaveCount(1);
   await page.locator(".namelink").click();
   await expect(page.locator("dialog")).toContainText("Commercial fit");
   await expect(page.locator("dialog")).toContainText("WellMed");
@@ -139,7 +143,7 @@ test("table filters, persisted settings, scoring, strategy and verification prev
     .getByLabel("Specialty", { exact: true })
     .selectOption("orthopedic");
   await nav(page, "Verification");
-  await expect(page.locator("tbody tr")).toHaveCount(28);
+  await expect(page.locator("tbody tr[data-site]")).toHaveCount(28);
   await shot(page, "verification");
   await page
     .locator(".tabs")
@@ -154,8 +158,9 @@ test("table filters, persisted settings, scoring, strategy and verification prev
     .getByText("Conflicting evidence", { exact: false })
     .first()
     .click();
-  await expect(page.locator("tbody tr")).toHaveCount(3);
+  await expect(page.locator("tbody tr[data-site]")).toHaveCount(3);
   await page.locator(".namelink").first().click();
+  await page.locator(".deepDive > summary").click();
   await page.getByText("Record verification", { exact: true }).click();
   await shot(page, "record-evidence");
   await page.getByLabel("Source URL").fill("https://tops-hospital.com/");
@@ -242,6 +247,9 @@ test("list-only fallback, all specialties, exclusions and export", async ({
   await page.locator(".export").click();
   expect((await download).suggestedFilename()).toBe("fieldatlas.csv");
   await nav(page, "Accounts");
+  await page.getByText("Columns", { exact: true }).click();
+  await page.getByLabel("Fit", { exact: true }).check();
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Fit", exact: true }).click();
   await expect(page).toHaveURL(/direction=asc/);
   await page.locator("tbody input").first().check();
@@ -249,7 +257,7 @@ test("list-only fallback, all specialties, exclusions and export", async ({
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
   await page.locator(".namelink").first().click();
-  await page.getByText("Save to list", { exact: true }).click();
+  await page.getByRole("button", { name: "Save to list", exact: true }).click();
   await expect(page.getByLabel("List name")).toBeVisible();
 });
 
@@ -258,6 +266,7 @@ test("research, compare and review a cached public branch with isolated state", 
 }) => {
   await page.goto("/?page=verification&q=2600+Loop");
   await page.locator(".namelink").first().click();
+  await page.locator(".deepDive > summary").click();
   await page.getByRole("button", { name: "Research account" }).click();
   const modal = page.getByRole("dialog", { name: "Account research" });
   await modal
@@ -394,6 +403,7 @@ test("integration settings, missing credential and offline discovery review", as
     await expect(page.locator(".eyebrow").last()).toContainText("ACCEPT");
     await page.reload();
     await page.locator(".namelink").first().click();
+    await page.locator(".deepDive > summary").click();
     await expect(page.getByText("Discovery sources")).toBeVisible();
     const brief = page.locator(".intelligence");
     await expect(
@@ -632,4 +642,131 @@ test("workspace switch restores sales filters and legacy market routes", async (
   await page.getByTitle("Collapse sidebar").click();
   await page.getByRole("button", { name: "Sales workspace" }).click();
   await expect(page.locator("nav[aria-label=Sales]")).toBeVisible();
+});
+
+test("sales priority, filter counts, empty results and all accounts sorting", async ({
+  page,
+}) => {
+  await page.goto("/?page=accounts");
+  const totals = page.locator(".readinessTotals");
+  await expect(page.locator(".groupRow .status")).toHaveText([
+    "Call first",
+    "Research required",
+    "On hold",
+  ]);
+  await expect(totals.locator("b")).toHaveText(["0", "4", "28", "3"]);
+  await expect(page.locator("thead")).not.toContainText(
+    /Confidence|Coverage|Fit/,
+  );
+  const names = page.locator(".namelink");
+  await expect(names.first()).toHaveText("UT Physicians");
+  await page.locator(".search input").fill("BHS");
+  await expect(names).toHaveCount(5);
+  await expect(totals.locator("b")).toHaveText(["0", "0", "4", "1"]);
+  await totals.getByText("Visit ready").click();
+  await expect(page.locator(".tablewrap")).toContainText(
+    "No matching locations",
+  );
+  await expect(totals.locator("b")).toHaveText(["0", "0", "0", "0"]);
+  await totals.getByText("Visit ready").click();
+  await expect(names).toHaveCount(5);
+  await page.getByRole("button", { name: "All Accounts" }).click();
+  await expect(page.locator(".groupRow")).toHaveCount(0);
+  await expect(page.locator(".col-name .status").first()).toHaveText("On hold");
+  await page.getByRole("button", { name: "Location", exact: true }).click();
+  await expect(page).toHaveURL(/sort=address/);
+  await page.getByRole("button", { name: "Recommended", exact: true }).click();
+  await expect(page.locator(".groupRow .status").first()).toHaveText(
+    "Research required",
+  );
+  await nav(page, "My Territory");
+  await expect(totals.locator("b")).toHaveText(["0", "0", "4", "1"]);
+  await expect(page.locator(".card")).toHaveCount(5);
+  await page.getByRole("button", { name: "All Accounts" }).click();
+  await expect(page.locator(".card .status").first()).toHaveText("On hold");
+  await page.locator(".search input").fill("NoSuchPracticeAnywhere");
+  await expect(page.locator(".cards")).toContainText(
+    "No locations match these filters",
+  );
+});
+
+test("sales drawer gates real branches, supports three roles and falls back to discovery", async ({
+  page,
+}) => {
+  await page.goto("/?page=accounts");
+  const drawer = page.locator(".drawer");
+  const choose = async (s: string) => {
+    await page
+      .locator("tr[data-site]")
+      .filter({ hasText: s })
+      .first()
+      .locator(".namelink")
+      .click();
+    await expect(drawer.locator(".salesBrief")).toBeVisible();
+  };
+  await choose("Mark Provenzano");
+  await expect(drawer.locator(".briefActions a")).toHaveAttribute(
+    "href",
+    "tel:+17134640077",
+  );
+  await expect(drawer.locator(".businessLine")).toContainText("(713) 464-0077");
+  await expect(drawer.locator(".guard")).toContainText("Call only");
+  await expect(drawer.getByText("Add to My Day")).toHaveCount(0);
+  await expect(drawer.locator(".deepDive")).not.toHaveAttribute("open");
+  const openers = new Set<string>();
+  for (const name of ["Front desk", "Practice manager", "Physician owner"]) {
+    await drawer.getByRole("tab", { name }).click();
+    await expect(drawer.getByRole("tabpanel").locator("li")).toHaveCount(3);
+    openers.add(await drawer.locator(".opener").innerText());
+    await expect(drawer.locator(".talkGrid")).toContainText(
+      "Possible objection",
+    );
+    await expect(drawer.locator(".followUp")).toContainText("Next step");
+  }
+  expect(openers.size).toBe(3);
+  await page.keyboard.press("Escape");
+  await choose("6400 Fannin St Suite 1700");
+  await expect(drawer.locator(".briefAngle")).toContainText(
+    "General discovery",
+  );
+  await expect(drawer.locator(".opener")).toContainText("patient requests");
+  await page.keyboard.press("Escape");
+  for (const [branch, warning] of [
+    ["17080 Red Oak", "WellMed"],
+    ["6410 Fannin", "Multiple numbers"],
+    ["1708 Red Oak", "Verify the branch"],
+  ]) {
+    await choose(branch);
+    await expect(drawer.locator(".guard")).toContainText(warning);
+    await expect(drawer.locator('a[href^="tel:"]')).toHaveCount(0);
+    await expect(drawer.getByRole("tab")).toHaveCount(0);
+    await drawer.locator(".briefActions .primary").click();
+    await expect(
+      drawer.getByRole("button", { name: "Record verification" }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+  }
+});
+
+test("sales topics distinguish all five product areas and unsupported signals", async () => {
+  const { topicFor } = await import("../app/Sales");
+  expect(
+    [
+      "appointment",
+      "referral",
+      "insurance",
+      "benefits",
+      "authorization",
+      "recall",
+    ].map((field) => topicFor(field).product),
+  ).toEqual([
+    "Patient Calls",
+    "Referrals",
+    "Benefits",
+    "Benefits",
+    "Prior Authorizations",
+    "Bringing Patients Back",
+  ]);
+  for (const field of [undefined, "telephone", "website"])
+    expect(topicFor(field).product).toBe("General discovery");
 });

@@ -1,4 +1,5 @@
 import re
+from collections import Counter
 from ..markets.catalog import HOME
 from typing import Literal
 from pydantic import BaseModel, Field, ConfigDict, model_validator
@@ -39,6 +40,8 @@ class Page(BaseModel):
     items: list[Site]
     total: int
     mapped: int
+    readiness_counts: dict[Status, int] = Field(default_factory=dict)
+    angles: dict[str, str] = Field(default_factory=dict)
 
 
 class Filters(BaseModel):
@@ -47,6 +50,7 @@ class Filters(BaseModel):
     market: str = Field(HOME, max_length=160)
     scope: Literal["eligible", "all"] = "eligible"
     view: Literal["locations", "organizations"] = "locations"
+    sales: Literal["recommended", "all"] | None = None
     q: str = Field("", max_length=125)
     readiness: Status | None = None
     org: str | None = None
@@ -133,16 +137,25 @@ def query(db, f, full=False):
         readiness = " AND readiness=?"
         params.append(f.readiness)
     unit = "org" if f.view == "organizations" else "id"
+    # In the rep queue, choose the most actionable eligible branch per group
+    # and apply the same order before pagination or export.
+    priority = ""
+    order = f"{f.sort} {f.direction}"
+    if f.sales == "recommended":
+        priority = """CASE readiness WHEN 'VISIT_READY' THEN 1 WHEN 'CALL_FIRST' THEN 2
+            WHEN 'RESEARCH_REQUIRED' THEN 3 WHEN 'HOLD' THEN 4 ELSE 5 END,"""
+        order = priority + "fit DESC"
     sql = f"""WITH sites AS (SELECT *, row_number() OVER (PARTITION BY id
         ORDER BY eligible DESC,fit DESC,target_count DESC,observed DESC,specialty) AS representative
         FROM projection JOIN locality USING(id) WHERE {' AND '.join(where)}),
         ranked AS (SELECT *, row_number() OVER (PARTITION BY {unit}
-        ORDER BY eligible DESC,fit DESC,target_count DESC,observed DESC,id,specialty) AS pos
+        ORDER BY eligible DESC,{priority}fit DESC,target_count DESC,observed DESC,id,specialty) AS pos
         FROM sites WHERE representative=1 {readiness})
-        SELECT * FROM ranked WHERE pos=1 ORDER BY {f.sort} {f.direction},target_count DESC,observed DESC,id"""
+        SELECT * FROM ranked WHERE pos=1 ORDER BY {order},target_count DESC,observed DESC,id"""
     items = [dict(r) for r in db.execute(sql, params)]
     return dict(
         total=len(items),
+        readiness_counts=Counter(r["readiness"] for r in items),
         mapped=sum(r["status"] == "MATCHED" for r in items),
         items=items if full else items[f.offset : f.offset + f.limit],
     )

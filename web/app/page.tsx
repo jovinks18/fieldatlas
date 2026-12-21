@@ -1,5 +1,12 @@
 "use client";
-import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Fragment,
+  FormEvent,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import dynamic from "next/dynamic";
 import {
   QueryClient,
@@ -49,13 +56,13 @@ import {
   base,
   nice,
   Status,
-  Fit,
   labels,
   statuses,
   Dialog,
   ErrorLine,
   Empty,
 } from "./core";
+import { Next, ReadinessGroup, SalesViews, suggestion } from "./Sales";
 import { AccountsTable, Strategy } from "./Workspaces";
 import { MarketSelector, Explorer, Market, home, remember } from "./Markets";
 import { Overview, ExpansionPlanner } from "./Founder";
@@ -358,6 +365,10 @@ function Workspace() {
     simpleHeader = founder || page === "research",
     explorer = page === "explorer",
     territory = page === "territory",
+    sales = territory || page === "accounts",
+    salesView =
+      q.sales === "all" || (!q.sales && q.sort) ? "all" : "recommended",
+    recommended = sales && salesView === "recommended",
     verification = page === "verification",
     list = page === "lists";
   const update: SetQuery = (v, replace = false) => {
@@ -460,6 +471,7 @@ function Workspace() {
     "list_id",
   ])
     if (q[k]) params.set(k, q[k]);
+  if (sales) params.set("sales", salesView);
   if (level) params.set("readiness", level);
   params.set("limit", "50");
   const qs = params.toString(),
@@ -629,7 +641,7 @@ function Workspace() {
     }
     if (page === "accounts" && p === "territory") {
       // Map pins always represent individual locations.
-      update({ page: p, view: "", sort: "", direction: "" });
+      update({ page: p, view: "", sales: salesView, sort: "", direction: "" });
       return;
     }
     const fresh: Query = Object.fromEntries(Object.keys(q).map((k) => [k, ""]));
@@ -904,7 +916,15 @@ function Workspace() {
               (fallback ? "fallback" : "")
             }
           >
-            <div className="results">
+            <div className={sales ? "results salesResults" : "results"}>
+              {sales && (
+                <SalesViews
+                  view={salesView}
+                  counts={query.data?.readiness_counts}
+                  update={update}
+                  q={q}
+                />
+              )}
               {verification && (
                 <label className="mobilequeue">
                   Queue
@@ -986,14 +1006,22 @@ function Workspace() {
                     <ArrowDownWideNarrow />
                     <select
                       aria-label="Sort territory"
-                      value={q.sort || "fit"}
+                      value={recommended ? "recommended" : q.sort || "fit"}
                       onChange={(e) =>
                         update({
-                          sort: e.target.value,
+                          sales:
+                            e.target.value === "recommended"
+                              ? "recommended"
+                              : "all",
+                          sort:
+                            e.target.value === "recommended"
+                              ? ""
+                              : e.target.value,
                           direction: e.target.value === "name" ? "asc" : "desc",
                         })
                       }
                     >
+                      <option value="recommended">Priority</option>
                       <option value="fit">Fit</option>
                       <option value="name">Name</option>
                       <option value="confidence">Confidence</option>
@@ -1103,62 +1131,76 @@ function Workspace() {
                     </p>
                   )}
                   <div className="cards scroll" ref={panel}>
-                    {rows?.map((r) => (
-                      <div
-                        key={r.id}
-                        data-id={r.id}
-                        className={
-                          "card " +
-                          (r.id === active || selected.has(r.id)
-                            ? "chosen "
-                            : "") +
-                          (hover === r.id ? "hover" : "")
-                        }
-                        onMouseEnter={() => highlight(r.id)}
-                        onMouseLeave={() => highlight("")}
-                      >
-                        <input
-                          type="checkbox"
-                          aria-label={"Select " + nice(r.name)}
-                          checked={selected.has(r.id)}
-                          onChange={() => toggle(r.id)}
-                        />
-                        <button
-                          className="cardtext"
-                          onClick={() => {
-                            focus(r.id);
-                            open(r);
-                          }}
-                        >
-                          <b>{nice(r.name)}</b>
-                          <span>
-                            {nice(r.address)} · {nice(r.city)}, {r.state}
-                          </span>
-                          <small>
-                            {labels[r.specialty]} · {r.target_count} of{" "}
-                            {r.observed} clinicians
-                          </small>
-                          <div className="rowline">
-                            <Status value={r.readiness} />
-                            {!r.lat && <small>Unmapped</small>}
-                          </div>
-                        </button>
-                        <div className="cardend">
-                          <Fit value={r.fit} />
-                          {r.lat && (
-                            <button
-                              title="Locate on map"
-                              aria-label={"Locate " + nice(r.name)}
-                              onClick={() => {
-                                focus(r.id);
-                                switchMap(true);
-                              }}
-                            >
-                              <MapPin />
-                            </button>
+                    {rows?.map((r, i) => (
+                      <Fragment key={r.id}>
+                        {recommended &&
+                          rows[i - 1]?.readiness !== r.readiness && (
+                            <ReadinessGroup
+                              state={r.readiness}
+                              count={query.data?.readiness_counts[r.readiness]}
+                            />
                           )}
+                        <div
+                          data-id={r.id}
+                          className={
+                            "card " +
+                            (r.id === active || selected.has(r.id)
+                              ? "chosen "
+                              : "") +
+                            (hover === r.id ? "hover" : "")
+                          }
+                          onMouseEnter={() => highlight(r.id)}
+                          onMouseLeave={() => highlight("")}
+                        >
+                          <input
+                            type="checkbox"
+                            aria-label={"Select " + nice(r.name)}
+                            checked={selected.has(r.id)}
+                            onChange={() => toggle(r.id)}
+                          />
+                          <button
+                            className="cardtext"
+                            onClick={() => {
+                              focus(r.id);
+                              open(r);
+                            }}
+                          >
+                            <b>{nice(r.name)}</b>
+                            <span>
+                              {nice(r.address)} · {nice(r.city)}, {r.state}
+                            </span>
+                            <small>
+                              {q.specialty === "all"
+                                ? labels[r.specialty] + " · "
+                                : ""}
+                              {r.observed} observed{" "}
+                              {r.observed === 1 ? "clinician" : "clinicians"}
+                              {!r.lat && " · Unmapped"}
+                            </small>
+                            <div className="cardPlan">
+                              {!recommended && <Status value={r.readiness} />}
+                              <Next site={r} />
+                              <span>
+                                {suggestion(r, query.data?.angles?.[r.id])}
+                              </span>
+                            </div>
+                          </button>
+                          <div className="cardend">
+                            {r.lat && (
+                              <button
+                                title="Locate on map"
+                                aria-label={"Locate " + nice(r.name)}
+                                onClick={() => {
+                                  focus(r.id);
+                                  switchMap(true);
+                                }}
+                              >
+                                <MapPin />
+                              </button>
+                            )}
+                          </div>
                         </div>
-                      </div>
+                      </Fragment>
                     ))}
                     {!rows?.length && !query.error && (
                       <Empty message="No locations match these filters." />
@@ -1168,6 +1210,9 @@ function Workspace() {
               ) : (
                 <>
                   <AccountsTable
+                    salesView={sales ? salesView : undefined}
+                    counts={query.data?.readiness_counts}
+                    angles={query.data?.angles}
                     rows={rows || []}
                     q={q}
                     update={update}
@@ -1241,6 +1286,17 @@ function Workspace() {
         <AccountDetail
           key={detail.id}
           site={detail}
+          plan={(s) => {
+            if (s.readiness !== "VISIT_READY") return;
+            if (!addDay([s.id], s.specialty)) {
+              notify(
+                "My Day holds 11 stops. Remove a stop before adding another.",
+              );
+              return;
+            }
+            open(null);
+            navigate("day");
+          }}
           open={open}
           close={() => open(null)}
           save={() => show("one")}

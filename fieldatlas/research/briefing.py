@@ -104,17 +104,21 @@ def options(items, sources):
     return result
 
 
+def findings(ws, db, t, sid):
+    a = ws.facts[t, sid][0]
+    return consolidate(
+        a,
+        evidence_rows(db, ws.sha, sid),
+        ws.shared_phone(db, a),
+        reviewed_aliases(db, ws.sha, a["org_pac_id"]),
+    )
+
+
 def prepare(ws, db, t, sid):
     a = ws.facts[t, sid][0]
     detail = ws.detail(db, t, sid)
     account = detail["account"]
-    shared = ws.shared_phone(db, a)
-    groups = consolidate(
-        a,
-        evidence_rows(db, ws.sha, sid),
-        shared,
-        reviewed_aliases(db, ws.sha, a["org_pac_id"]),
-    )
+    groups = findings(ws, db, t, sid)
     refs = {
         "CMS": dict(
             label=f'CMS {ws.source["release"]} · {sid}', url=ws.source["origin"]
@@ -267,9 +271,8 @@ def validate_plan(data, output):
     return plan
 
 
-def render(data, plan=None):
-    plays = data["plays"]
-    order = sorted(
+def ordered_plays(plays):
+    return sorted(
         plays,
         key=lambda k: (
             plays[k]["scope"] != "Branch",
@@ -277,6 +280,17 @@ def render(data, plan=None):
             -plays[k]["support"],
         ),
     )
+
+
+def sales_angle(plays):
+    # A telephone listing alone does not establish a patient workflow.
+    return next((k for k in ordered_plays(plays) if k in WORKFLOWS), None)
+
+
+def render(data, plan=None):
+    plays = data["plays"]
+    order = ordered_plays(plays)
+    angle = sales_angle(plays)
     if plan:
         order = [plan["primary"], *[k for k in order if k != plan["primary"]]]
         selected = [plan[k] for k in ("primary", "second", "third")]
@@ -309,6 +323,7 @@ def render(data, plan=None):
 
     return {k: v for k, v in data.items() if k not in ("public", "plays")} | dict(
         opportunities=opportunities,
+        sales_angle=dict(field=angle, **plays[angle]) if angle else None,
         persona=dict(
             text=PLAYS[order[0]][2]
             if order

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { Next, ReadinessGroup, SalesView, suggestion } from "./Sales";
+import { Fragment, useEffect, useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   ColumnDef,
@@ -81,6 +82,9 @@ const columns: ColumnDef<Site>[] = [
 ];
 
 type TableProps = {
+  salesView?: SalesView;
+  counts?: Record<string, number>;
+  angles?: Record<string, string>;
   rows: Site[];
   q: Query;
   update: SetQuery;
@@ -92,6 +96,9 @@ type TableProps = {
   verify?: boolean;
 };
 export function AccountsTable({
+  salesView,
+  counts,
+  angles,
   rows,
   q,
   update,
@@ -104,27 +111,77 @@ export function AccountsTable({
 }: TableProps) {
   const [show, setShow] = useState(false),
     [visible, visibility] = useState<VisibilityState>({});
+  const sales = !!salesView,
+    grouped = salesView === "recommended";
+  const key = sales ? "fieldatlas.sales.columns" : "fieldatlas.columns";
+  const tableColumns = useMemo<ColumnDef<Site>[]>(() => {
+    if (!sales) return columns;
+    const field = (id: keyof Site) =>
+      columns.find((c) => "accessorKey" in c && c.accessorKey === id)!;
+    return [
+      { ...field("name"), header: "Practice" },
+      field("address"),
+      field("specialty"),
+      { ...field("observed"), header: "Observed clinicians" },
+      {
+        id: "angle",
+        header: "Suggested sales angle",
+        enableSorting: false,
+        accessorFn: (r) => suggestion(r, angles?.[r.id]),
+      },
+      { ...field("action"), cell: ({ row }) => <Next site={row.original} /> },
+      ...(
+        [
+          "readiness",
+          "fit",
+          "confidence",
+          "coverage",
+          "target_count",
+          "concentration",
+          "branches",
+        ] as const
+      ).map(field),
+    ];
+  }, [sales, angles]);
   useEffect(() => {
-    const saved = localStorage.getItem("fieldatlas.columns");
+    const saved = localStorage.getItem(key);
     if (saved) visibility(JSON.parse(saved));
-    else if (window.innerWidth > 900)
+    else if (sales)
       visibility({
+        fit: false,
+        confidence: false,
+        coverage: false,
+        readiness: false,
         branches: false,
-        action: false,
         concentration: false,
         target_count: false,
       });
-  }, []);
+    else
+      visibility(
+        window.innerWidth > 900
+          ? {
+              branches: false,
+              action: false,
+              concentration: false,
+              target_count: false,
+            }
+          : {},
+      );
+  }, [key, sales]);
   const table = useReactTable({
-    columns,
+    columns: tableColumns,
     data: rows,
     getCoreRowModel: getCoreRowModel(),
-    state: { columnVisibility: visible },
+    state: {
+      columnVisibility: sales
+        ? { specialty: q.specialty === "all", ...visible }
+        : visible,
+    },
     manualSorting: true,
     onColumnVisibilityChange: (fn) => {
       const next = typeof fn === "function" ? fn(visible) : fn;
       visibility(next);
-      localStorage.setItem("fieldatlas.columns", JSON.stringify(next));
+      localStorage.setItem(key, JSON.stringify(next));
     },
   });
   return (
@@ -195,28 +252,33 @@ export function AccountsTable({
                         : undefined
                     }
                   >
-                    <button
-                      onClick={() =>
-                        update({
-                          sort: h.id,
-                          direction:
-                            q.sort === h.id && q.direction === "asc"
-                              ? "desc"
-                              : "asc",
-                        })
-                      }
-                    >
-                      {flexRender(h.column.columnDef.header, h.getContext())}
-                      {(q.sort || "fit") === h.id ? (
-                        q.direction === "asc" ? (
-                          <ArrowUp />
+                    {h.column.getCanSort() ? (
+                      <button
+                        onClick={() =>
+                          update({
+                            ...(sales ? { sales: "all" } : {}),
+                            sort: h.id,
+                            direction:
+                              q.sort === h.id && q.direction === "asc"
+                                ? "desc"
+                                : "asc",
+                          })
+                        }
+                      >
+                        {flexRender(h.column.columnDef.header, h.getContext())}
+                        {!grouped && (q.sort || "fit") === h.id ? (
+                          q.direction === "asc" ? (
+                            <ArrowUp />
+                          ) : (
+                            <ArrowDown />
+                          )
                         ) : (
-                          <ArrowDown />
-                        )
-                      ) : (
-                        <ArrowUpDown />
-                      )}
-                    </button>
+                          <ArrowUpDown />
+                        )}
+                      </button>
+                    ) : (
+                      flexRender(h.column.columnDef.header, h.getContext())
+                    )}
                   </th>
                 ))}
                 {remove && <th>Remove</th>}
@@ -224,61 +286,79 @@ export function AccountsTable({
             ))}
           </thead>
           <tbody>
-            {table.getRowModel().rows.map(({ original: r, ...row }) => (
-              <tr
-                key={r.id}
-                className={selected.has(r.id) ? "chosen" : ""}
-                onClick={() => open(r)}
-              >
-                <td onClick={(e) => e.stopPropagation()}>
-                  <input
-                    type="checkbox"
-                    aria-label={"Select " + nice(r.name)}
-                    checked={selected.has(r.id)}
-                    onChange={() => toggle(r.id)}
-                  />
-                </td>
-                {row.getVisibleCells().map((cell) => (
-                  <td
-                    key={cell.id}
-                    className={"col-" + cell.column.id}
-                    title={String(cell.getValue() ?? "")}
-                  >
-                    {cell.column.id === "name" ? (
-                      <>
-                        <button
-                          className="namelink"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            open(r);
-                          }}
-                        >
-                          {nice(r.name)}
-                        </button>
-                        <span className="mobileDetails">
-                          <Status value={r.readiness} />
-                          Fit {number(r.fit)}
-                        </span>
-                      </>
-                    ) : (
-                      flexRender(cell.column.columnDef.cell, cell.getContext())
-                    )}
-                  </td>
-                ))}
-                {remove && (
-                  <td>
-                    <button
-                      aria-label={"Remove " + nice(r.name)}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        remove(r);
-                      }}
-                    >
-                      <Trash2 />
-                    </button>
-                  </td>
+            {table.getRowModel().rows.map(({ original: r, ...row }, i) => (
+              <Fragment key={r.id}>
+                {grouped && rows[i - 1]?.readiness !== r.readiness && (
+                  <tr className="groupRow">
+                    <td colSpan={1 + row.getVisibleCells().length}>
+                      <ReadinessGroup
+                        state={r.readiness}
+                        count={counts?.[r.readiness]}
+                      />
+                    </td>
+                  </tr>
                 )}
-              </tr>
+                <tr
+                  data-site={r.id}
+                  className={selected.has(r.id) ? "chosen" : ""}
+                  onClick={() => open(r)}
+                >
+                  <td onClick={(e) => e.stopPropagation()}>
+                    <input
+                      type="checkbox"
+                      aria-label={"Select " + nice(r.name)}
+                      checked={selected.has(r.id)}
+                      onChange={() => toggle(r.id)}
+                    />
+                  </td>
+                  {row.getVisibleCells().map((cell) => (
+                    <td
+                      key={cell.id}
+                      className={"col-" + cell.column.id}
+                      title={String(cell.getValue() ?? "")}
+                    >
+                      {cell.column.id === "name" ? (
+                        <>
+                          <button
+                            className="namelink"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              open(r);
+                            }}
+                          >
+                            {nice(r.name)}
+                          </button>
+                          {sales && !grouped && !visible.readiness && (
+                            <Status value={r.readiness} />
+                          )}
+                          <span className="mobileDetails">
+                            <Status value={r.readiness} />
+                            {!sales && <>Fit {number(r.fit)}</>}
+                          </span>
+                        </>
+                      ) : (
+                        flexRender(
+                          cell.column.columnDef.cell,
+                          cell.getContext(),
+                        )
+                      )}
+                    </td>
+                  ))}
+                  {remove && (
+                    <td>
+                      <button
+                        aria-label={"Remove " + nice(r.name)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          remove(r);
+                        }}
+                      >
+                        <Trash2 />
+                      </button>
+                    </td>
+                  )}
+                </tr>
+              </Fragment>
             ))}
           </tbody>
         </table>

@@ -28,7 +28,13 @@ export type Site = {
   focused: number;
   expansion: number;
 };
-export type Page = { items: Site[]; total: number; mapped: number };
+export type Page = {
+  items: Site[];
+  total: number;
+  mapped: number;
+  readiness_counts: Record<string, number>;
+  angles: Record<string, string>;
+};
 export type List = { name: string; id: string; size: number };
 export type Query = Record<string, string>;
 export type SetQuery = (v: Query, replace?: boolean) => void;

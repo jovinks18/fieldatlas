@@ -1,9 +1,15 @@
-import { Intelligence } from "./Intelligence";
+import { useRef } from "react";
+import { Playbook, blocked, topicFor } from "./Sales";
+import { Intelligence, useBrief, Brief } from "./Intelligence";
 import { History } from "./Discovery";
 import { useState, FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Bookmark,
+  Phone,
+  MapPin,
+  TriangleAlert,
+  CalendarDays,
   ClipboardCheck,
   ExternalLink,
   ChevronRight,
@@ -44,11 +50,15 @@ type Detail = {
   account: {
     specialty_mix: string;
     risks: string;
+    readiness: string;
+    telephone_status: string;
+    outpatient_status: string;
+    vendor_access_status: string;
+    group_count: number;
     reported_phones: string;
     review_guidance: string[];
     zip_code: string;
     num_org_mem: string;
-    adrs_id: string;
     observed_quality: number;
     exclusions: string;
   };
@@ -264,7 +274,267 @@ function Verification({
   );
 }
 
+function warning(r: Site, d: Detail, brief?: Brief) {
+  const a = d.account;
+  const notes: string[] = [];
+  const has = (key: string) => a.risks.split("|").includes(key);
+  if (r.readiness === "EXCLUDED")
+    notes.push("Outside the eligible segment. Do not contact or visit.");
+  if (r.readiness === "HOLD") notes.push("Do not call or visit.");
+  if (r.readiness === "RESEARCH_REQUIRED")
+    notes.push(
+      "Verify the branch and business line before calling. No visit yet.",
+    );
+  if (r.readiness === "CALL_FIRST")
+    notes.push(
+      "Call only. Confirm outpatient status and vendor access before a visit.",
+    );
+  if (r.readiness === "VISIT_READY")
+    notes.push("Follow the documented vendor access policy.");
+  const conflict = d.evidence.find(
+    (e) =>
+      e.evidence_type === "telephone" &&
+      e.verification_status === "conflicting",
+  );
+  if (has("multiple_phones"))
+    notes.push("Multiple numbers are listed. Confirm the line for this suite.");
+  else if (conflict || a.telephone_status === "conflicting")
+    notes.push(
+      (conflict?.source_name || "Public records") +
+        " and CMS disagree on the phone number.",
+    );
+  if (has("roster_collision"))
+    notes.push(
+      "Another street number lists the same clinicians. Confirm the correct address.",
+    );
+  else if (a.group_count > 1 || has("suite_suppressed"))
+    notes.push("Confirm the suite and entrance.");
+  if (has("ambiguous_location")) notes.push("The address is ambiguous.");
+  if (has("inconsistent_name")) notes.push("The practice name is disputed.");
+  if (r.readiness === "HOLD" && a.outpatient_status === "unverified")
+    notes.push("Outpatient office unconfirmed.");
+  if (a.vendor_access_status === "negative")
+    notes.push("Vendor access was denied.");
+  if (a.vendor_access_status === "conflicting")
+    notes.push("Vendor access is disputed.");
+  if (a.telephone_status === "negative")
+    notes.push("Do not use the listed phone number.");
+  const issues = d.evidence
+    .filter(
+      (e) =>
+        ["negative", "conflicting"].includes(e.verification_status) &&
+        !["telephone", "vendor_access"].includes(e.evidence_type),
+    )
+    .map((e) => checks[e.evidence_type])
+    .filter(Boolean);
+  if (issues.length)
+    notes.push(
+      "Resolve disputed checks for " +
+        [...new Set(issues)].join(", ").toLowerCase() +
+        ".",
+    );
+  if (r.readiness === "HOLD" && notes.length === 1)
+    notes.push("Resolve the disputed office details before outreach.");
+  const disputed = new Set(
+    brief?.items.filter((i) => i.conflicts.length).map((i) => i.field),
+  );
+  if (!blocked(r) && disputed.size) {
+    const fields = [...disputed].map((k) =>
+      k === "telephone" ? "phone" : k.replaceAll("_", " "),
+    );
+    notes.push(
+      "Research differs on " +
+        fields.slice(0, 2).join(" and ") +
+        ". Check the branch.",
+    );
+  }
+  return notes.join(" ");
+}
+
+function SalesBrief({
+  r,
+  d,
+  brief,
+  plan,
+  save,
+  review,
+}: {
+  r: Site;
+  d: Detail;
+  brief: ReturnType<typeof useBrief>;
+  plan: (r: Site) => void;
+  save: () => void;
+  review: () => void;
+}) {
+  const b = brief.query.data;
+  const hold = blocked(r);
+  const allowed = r.readiness === "CALL_FIRST" || r.readiness === "VISIT_READY";
+  const callable =
+    r.readiness === "CALL_FIRST" &&
+    d.account.telephone_status === "verified" &&
+    r.phone &&
+    /^\d{10}$/.test(r.phone);
+  const hint = hold ? null : b?.sales_angle;
+  const topic = topicFor(hint?.field);
+  const angle =
+    !hint && r.branches > 1
+      ? "Ask whether patient requests go to this office or a central team."
+      : topic.angle;
+  const why =
+    "CMS lists " +
+    r.target_count +
+    " of " +
+    r.observed +
+    " clinicians here in " +
+    labels[r.specialty].toLowerCase() +
+    ".";
+  const context = hint
+    ? (hint.scope === "Branch" ? "Branch" : "Organization") +
+      " research mentions " +
+      topic.topic +
+      "."
+    : r.branches > 1
+      ? "CMS lists " + r.branches + " group locations in " + nice(r.city) + "."
+      : "";
+  const action =
+    r.readiness === "HOLD"
+      ? "Review conflict"
+      : r.readiness === "EXCLUDED"
+        ? "Review eligibility"
+        : "Review evidence";
+  const phoneLabel =
+    d.account.telephone_status === "verified"
+      ? "Verified business line"
+      : d.account.telephone_status === "conflicting"
+        ? "Disputed listing"
+        : "Unverified listing";
+  const play = <Playbook topic={topic} />;
+  return (
+    <div className="salesBrief">
+      <div className="briefTop">
+        <div>
+          <div className="briefMeta">
+            <Status value={r.readiness} />
+            <span>{labels[r.specialty]}</span>
+            <span>
+              {r.observed} observed{" "}
+              {r.observed === 1 ? "clinician" : "clinicians"}
+            </span>
+          </div>
+          <h1>{nice(r.name)}</h1>
+        </div>
+        <div className="briefActions">
+          {callable ? (
+            <a className="primary" href={"tel:+1" + r.phone}>
+              <Phone />
+              Call practice
+            </a>
+          ) : r.readiness === "VISIT_READY" ? (
+            <button className="primary" onClick={() => plan(r)}>
+              <CalendarDays />
+              Add to My Day
+            </button>
+          ) : (
+            <button className="primary" onClick={review}>
+              <ClipboardCheck />
+              {action}
+            </button>
+          )}
+          <button
+            className="outline"
+            title="Save to list"
+            aria-label="Save to list"
+            onClick={save}
+          >
+            <Bookmark />
+          </button>
+        </div>
+      </div>
+      <div className="businessLine">
+        <span>
+          <MapPin />
+          {nice(r.address)}, {nice(r.city)}, {r.state}{" "}
+          {d.account.zip_code?.slice(0, 5)}
+        </span>
+        <span>
+          <Phone />
+          {telephone(r.phone)} {r.phone && <em>· {phoneLabel}</em>}
+        </span>
+      </div>
+      <div className={"guard " + r.readiness}>
+        <TriangleAlert />
+        <div>{warning(r, d, b)}</div>
+      </div>
+      <div className="why">
+        <h3>Why this practice</h3>
+        <p>
+          {why} {context}
+        </p>
+      </div>
+      <div className="briefAngle">
+        <div>
+          <h4>
+            {hold
+              ? "Sales angle"
+              : hint
+                ? "Akomi angle to test"
+                : "Discovery focus"}
+          </h4>
+          <b>{hold ? "Defer outreach" : topic.product}</b>
+          <p>
+            {hold
+              ? "Resolve eligibility and branch identity before discussing a product."
+              : angle}
+          </p>
+        </div>
+        <div>
+          <h4>Suggested buyer</h4>
+          <b>{hold ? "Unknown" : topic.buyer}</b>
+          <p>
+            {hold
+              ? "Verify the office first."
+              : "Confirm who owns the process."}
+          </p>
+        </div>
+      </div>
+      {hint && (
+        <div className="provisional">
+          {hint.scope === "Organization" ? "Organization-wide" : "Branch"}{" "}
+          finding · {hint.approved ? "Reviewed" : "Pending review"} · Confirm at
+          this office.
+          <button
+            type="button"
+            className="textLink"
+            onClick={() => {
+              review();
+              brief.reveal(hint.ref);
+            }}
+          >
+            View evidence
+          </button>
+        </div>
+      )}
+      {brief.query.isError && (
+        <p>Research unavailable. Use general questions only.</p>
+      )}
+      {allowed ? (
+        <>
+          <h3>Conversation playbook</h3>
+          {play}
+        </>
+      ) : (
+        <details className="prepOnly">
+          <summary>Conversation playbook · For preparation only</summary>
+          <p>Wait for clearance before using these questions.</p>
+          {play}
+        </details>
+      )}
+    </div>
+  );
+}
+
 export function AccountDetail({
+  plan,
   research,
   site,
   open,
@@ -272,189 +542,200 @@ export function AccountDetail({
   save,
 }: {
   site: Site;
+  plan: (r: Site) => void;
   open: (s: Site) => void;
   close: () => void;
   save: () => void;
   research: () => void;
 }) {
   const [editing, edit] = useState(false);
+  const deep = useRef<HTMLDetailsElement>(null);
+  const brief = useBrief(site);
   const info = useQuery({
+    staleTime: 0,
     queryKey: ["detail", site.id, site.specialty],
     queryFn: () =>
       api<Detail>("/accounts/" + site.id + "?specialty=" + site.specialty),
   });
   const d = info.data,
-    r = d?.branches.find((b) => b.id === site.id) || site;
+    r = d?.branches.find((b) => b.id === site.id);
+  function review() {
+    if (!deep.current) return;
+    deep.current.open = true;
+    deep.current.scrollIntoView({ block: "start" });
+    deep.current.querySelector("summary")?.focus({ preventScroll: true });
+  }
   return (
-    <Dialog title="Location details" close={close} drawer>
-      {d ? (
+    <Dialog title="Account brief" close={close} drawer>
+      {d && r && !info.isError && !info.isFetching ? (
         editing ? (
           <Verification r={r} d={d} done={() => edit(false)} />
         ) : (
           <div className="detail">
-            <div className="minor">
-              {labels[r.specialty]} · {nice(r.city)}, {r.state}
-            </div>
-            <h1>{nice(r.name)}</h1>
-            <p>
-              {nice(r.address)} · {d.account.zip_code?.slice(0, 5)}
-              <br />
-              {telephone(r.phone)}
-            </p>
-            <div className="rowline flex-wrap">
-              <button className="primary" onClick={() => edit(true)}>
-                <ClipboardCheck />
-                Record verification
-              </button>
-              <button className="outline" onClick={save}>
-                <Bookmark />
-                Save to list
-              </button>
-              <button className="outline" onClick={research}>
-                Research account
-              </button>
-            </div>
-            <div className="next">
-              <Status value={r.readiness} />
+            <SalesBrief
+              r={r}
+              d={d}
+              brief={brief}
+              save={save}
+              plan={plan}
+              review={review}
+            />
+            <details ref={deep} className="deepDive">
+              <summary>
+                Deep dive <span>Scoring, research and verification</span>
+              </summary>
+              <div className="rowline flex-wrap">
+                <button className="outline" onClick={() => edit(true)}>
+                  <ClipboardCheck />
+                  Record verification
+                </button>
+                <button className="outline" onClick={research}>
+                  Research account
+                </button>
+              </div>
               <p>{r.action}</p>
-              {d.account.risks && (
-                <small>
-                  {d.account.risks.replaceAll("_", " ").replaceAll("|", " · ")}
-                </small>
+              <Intelligence brief={brief} key={r.id + r.specialty} />
+              <History site={r.id} research={research} />
+              <h3>Observed facts</h3>
+              {d.account.review_guidance.length > 0 && (
+                <section className="researchBox">
+                  <b>Branch checks</b>
+                  {d.account.reported_phones && (
+                    <p>
+                      CMS ·{" "}
+                      {d.account.reported_phones
+                        .split(" | ")
+                        .map(telephone)
+                        .join(" · ")}
+                    </p>
+                  )}
+                  {d.account.review_guidance.map((v) => (
+                    <p key={v}>{v}</p>
+                  ))}
+                </section>
               )}
-            </div>
-            <Intelligence site={r} key={r.id + r.specialty} />
-            <History site={r.id} research={research} />
-            <h3>Observed facts</h3>
-            {d.account.review_guidance.length > 0 && (
-              <section className="researchBox">
-                <b>Branch checks</b>
-                {d.account.reported_phones && (
-                  <p>
-                    CMS ·{" "}
-                    {d.account.reported_phones
-                      .split(" | ")
-                      .map(telephone)
-                      .join(" · ")}
-                  </p>
+              <p>
+                {r.target_count} of {r.observed} clinicians · {r.branches}{" "}
+                postal city sites · {d.account.num_org_mem || "Unknown"} group
+                members
+              </p>
+              <p>{d.account.specialty_mix}</p>
+
+              <p>
+                {r.status === "MATCHED" ? (
+                  <>
+                    Census street match · {d.geo.match_type}
+                    <br />
+                    {d.geo.matched}
+                  </>
+                ) : (
+                  "Unmapped · " + r.status.toLowerCase()
                 )}
-                {d.account.review_guidance.map((v) => (
-                  <p key={v}>{v}</p>
-                ))}
-              </section>
-            )}
-            <p>
-              {r.target_count} of {r.observed} clinicians · {r.branches} postal
-              city sites · {d.account.num_org_mem || "Unknown"} group members
-            </p>
-            <p>{d.account.specialty_mix}</p>
-            <small>
-              CMS group {r.org} · {d.account.adrs_id}
-            </small>
-            <p>
-              {r.status === "MATCHED" ? (
-                <>
-                  Census street match · {d.geo.match_type}
-                  <br />
-                  {d.geo.matched}
-                </>
-              ) : (
-                "Unmapped · " + r.status.toLowerCase()
-              )}
-            </p>
-            {["balanced", "confidence"].map((k) => (
-              <section key={k}>
-                <h3>
-                  {k === "balanced" ? "Commercial fit" : "Data confidence"}{" "}
-                  <strong>
-                    {number(k === "balanced" ? r.fit : r.confidence)} / 100
-                  </strong>
-                </h3>
-                {Object.entries(d.components[k]).map(([key, x]) => (
-                  <div className="component" key={key}>
-                    <div>
-                      <b>{nice(key.replace("_", " "))}</b>
-                      <small>
-                        {x.explanation} · {x.status}
-                      </small>
+              </p>
+              {["balanced", "confidence"].map((k) => (
+                <section key={k}>
+                  <h3>
+                    {k === "balanced" ? "Commercial fit" : "Data confidence"}{" "}
+                    <strong>
+                      {number(k === "balanced" ? r.fit : r.confidence)} / 100
+                    </strong>
+                  </h3>
+                  {Object.entries(d.components[k]).map(([key, x]) => (
+                    <div className="component" key={key}>
+                      <div>
+                        <b>{nice(key.replace("_", " "))}</b>
+                        <small>
+                          {x.explanation} · {x.status}
+                        </small>
+                      </div>
+                      <span>
+                        {number(x.points)} / {x.weight}
+                      </span>
                     </div>
-                    <span>
-                      {number(x.points)} / {x.weight}
-                    </span>
+                  ))}
+                  <small>
+                    {k === "balanced"
+                      ? "Prioritization heuristic. No conversion estimate."
+                      : "Evidence coverage " +
+                        r.coverage +
+                        "% · Observed quality " +
+                        d.account.observed_quality +
+                        "%"}
+                  </small>
+                </section>
+              ))}
+              <section>
+                <h3>Evidence and sources</h3>
+                <a
+                  href="https://data.cms.gov/provider-data/dataset/mj5m-pzi6"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  CMS · {d.source.release}
+                  <ExternalLink />
+                </a>
+                {!d.evidence.length && <p>No external evidence recorded.</p>}
+                {d.evidence.map((x) => (
+                  <div className="evidence" key={x.evidence_id}>
+                    <b>
+                      {checks[x.evidence_type]} · {x.verification_status}
+                    </b>
+                    <p>
+                      {x.observed_value} · {x.notes}
+                    </p>
+                    <a href={x.source_url} target="_blank" rel="noreferrer">
+                      {x.source_name} · {x.checked_at}
+                      <ExternalLink />
+                    </a>
                   </div>
                 ))}
-                <small>
-                  {k === "balanced"
-                    ? "Prioritization heuristic. No conversion estimate."
-                    : "Evidence coverage " +
-                      r.coverage +
-                      "% · Observed quality " +
-                      d.account.observed_quality +
-                      "%"}
-                </small>
               </section>
-            ))}
-            <section>
-              <h3>Evidence and sources</h3>
-              <a
-                href="https://data.cms.gov/provider-data/dataset/mj5m-pzi6"
-                target="_blank"
-                rel="noreferrer"
-              >
-                CMS · {d.source.release}
-                <ExternalLink />
-              </a>
-              {!d.evidence.length && <p>No external evidence recorded.</p>}
-              {d.evidence.map((x) => (
-                <div className="evidence" key={x.evidence_id}>
-                  <b>
-                    {checks[x.evidence_type]} · {x.verification_status}
-                  </b>
-                  <p>
-                    {x.observed_value} · {x.notes}
-                  </p>
-                  <a href={x.source_url} target="_blank" rel="noreferrer">
-                    {x.source_name} · {x.checked_at}
-                    <ExternalLink />
-                  </a>
-                </div>
-              ))}
-            </section>
-            <section>
-              <h3>Associated locations · {d.branches.length - 1}</h3>
-              {d.branches
-                .filter((x) => x.id !== r.id)
-                .map((x) => (
-                  <button className="branch" key={x.id} onClick={() => open(x)}>
-                    {nice(x.address)}
-                    <ChevronRight />
-                  </button>
-                ))}
-            </section>
-            <section>
-              <h3>Verification history</h3>
-              {!d.history.length && <p>No local reviews yet.</p>}
-              {d.history.map((x) => (
-                <div className="evidence" key={x.seq}>
-                  <b>{new Date(x.created_at).toLocaleString()}</b>
-                  <p>
-                    {JSON.parse(x.previous_scores)[r.specialty].readiness} →{" "}
-                    {JSON.parse(x.new_scores)[r.specialty].readiness}
-                  </p>
-                  {(JSON.parse(x.payload) as Evidence[]).map((e) => (
-                    <p key={e.evidence_id}>
-                      {checks[e.evidence_type]} · {e.verification_status} ·{" "}
-                      {e.notes}
-                    </p>
+              <section>
+                <h3>Associated locations · {d.branches.length - 1}</h3>
+                {d.branches
+                  .filter((x) => x.id !== r.id)
+                  .map((x) => (
+                    <button
+                      className="branch"
+                      key={x.id}
+                      onClick={() => open(x)}
+                    >
+                      {nice(x.address)}
+                      <ChevronRight />
+                    </button>
                   ))}
-                </div>
-              ))}
-            </section>
+              </section>
+              <section>
+                <h3>Verification history</h3>
+                {!d.history.length && <p>No local reviews yet.</p>}
+                {d.history.map((x) => (
+                  <div className="evidence" key={x.seq}>
+                    <b>{new Date(x.created_at).toLocaleString()}</b>
+                    <p>
+                      {JSON.parse(x.previous_scores)[r.specialty].readiness} →{" "}
+                      {JSON.parse(x.new_scores)[r.specialty].readiness}
+                    </p>
+                    {(JSON.parse(x.payload) as Evidence[]).map((e) => (
+                      <p key={e.evidence_id}>
+                        {checks[e.evidence_type]} · {e.verification_status} ·{" "}
+                        {e.notes}
+                      </p>
+                    ))}
+                  </div>
+                ))}
+              </section>
+            </details>
           </div>
         )
       ) : (
         <div className="dialogbody">
-          {info.error ? <ErrorLine error={info.error} /> : "Loading…"}
+          {info.error ? (
+            <ErrorLine error={info.error} />
+          ) : d && !r ? (
+            "Branch unavailable. Reopen the account to check readiness."
+          ) : (
+            "Loading…"
+          )}
         </div>
       )}
     </Dialog>

@@ -164,6 +164,34 @@ def review(**checks):
     }
 
 
+def test_sales_order_before_pagination_and_filtered_counts(client):
+    for sid, checks in [
+        (SID, dict(identity="conflicting")),
+        ("0000000001-BBB", dict(telephone="verified", public_address="verified")),
+        ("0000000003-DDD", dict(telephone="verified", public_address="verified",
+                               outpatient="verified", vendor_access="verified")),
+    ]:
+        assert client.post(P + f"accounts/{sid}/evidence", json=review(**checks)).is_success
+    qs = "?sales=recommended&limit=1"
+    def get(path):
+        return client.get(P + path + qs).json()
+
+    page = get("accounts")
+    assert page["items"][0]["readiness"] == "VISIT_READY"
+    expected = ["VISIT_READY", "CALL_FIRST", "RESEARCH_REQUIRED", "HOLD"]
+    assert page["readiness_counts"] == dict.fromkeys(expected, 1)
+    assert [r["readiness"] for r in get("map")["items"]] == expected
+    export = client.get(P + "export.csv" + qs)
+    assert [r["readiness"] for r in csv.DictReader(io.StringIO(export.text))] == expected
+    assert get("accounts")["angles"] == {}
+    qs += "&org=0000000001&view=organizations"
+    assert get("accounts")["readiness_counts"] == {"CALL_FIRST": 1}
+    qs += "&readiness=HOLD"
+    assert get("accounts")["readiness_counts"] == {"HOLD": 1}
+    qs += "&mapped=true"
+    assert get("map")["readiness_counts"] == {}
+
+
 def test_preview_and_audit(client, tmp_path, data):
     path = BASE + "/evidence"
     payload = review(telephone="verified", public_address="verified")

@@ -65,10 +65,35 @@ def summary(db: DB, ws: WS, filters: Params) -> dict:
     }
 
 
+def sales_page(db, ws, filters, full=False):
+    result = query(db, filters, full)
+    if not filters.sales:
+        return result
+    from ..research.briefing import findings, options, sales_angle
+
+    # Limit consolidation to researched branches in the returned slice. No
+    # integration calls, credential checks or evidence writes on list reads.
+    researched = {
+        row[0] for row in db.execute(
+            """SELECT DISTINCT j.site FROM research_jobs j
+            JOIN discovery_runs d ON d.job=j.id WHERE j.snapshot=?""", [ws.sha]
+        )
+    }
+    angles = {}
+    for row in result["items"]:
+        sid = row["id"]
+        if sid in researched and row["readiness"] not in ("HOLD", "EXCLUDED"):
+            groups = findings(ws, db, row["specialty"], sid)
+            angle = sales_angle(options(groups["items"], groups["sources"]))
+            if angle:
+                angles[sid] = angle
+    return result | dict(angles=angles)
+
+
 @router.get("/accounts", response_model=Page)
 @router.get("/verification", response_model=Page)
-def accounts(db: DB, filters: Params):
-    return query(db, filters)
+def accounts(db: DB, ws: WS, filters: Params):
+    return sales_page(db, ws, filters)
 
 
 @router.get("/verification/counts")
@@ -86,8 +111,8 @@ def counts(
 
 
 @router.get("/map", response_model=Page)
-def map_sites(db: DB, filters: Params):
-    return query(db, filters, True)
+def map_sites(db: DB, ws: WS, filters: Params):
+    return sales_page(db, ws, filters, True)
 
 
 @router.get("/export.csv")

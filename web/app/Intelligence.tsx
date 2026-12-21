@@ -26,7 +26,8 @@ type Finding = {
     method: string;
   }[];
 };
-type Brief = {
+export type Brief = {
+  sales_angle: import("./Sales").Hint | null;
   why: Line;
   persona: Line;
   action: Line;
@@ -60,8 +61,7 @@ type Brief = {
   can_request: boolean;
 };
 
-export function Intelligence({ site }: { site: Site }) {
-  const client = useQueryClient();
+export function useBrief(site: Site) {
   const route =
     "/accounts/" + site.id + "/intelligence?specialty=" + site.specialty;
   const query = useQuery({
@@ -69,21 +69,8 @@ export function Intelligence({ site }: { site: Site }) {
     queryFn: () => api<Brief>(route),
     staleTime: 0,
   });
-  const request = useMutation({
-    mutationFn: (b: Brief) =>
-      api(route, "POST", { model: b.model, digest: b.digest, authorize: true }),
-    retry: false,
-    onSettled: () => client.invalidateQueries({ queryKey: ["intelligence"] }),
-  });
   const [all, show] = useState(false);
   const [filter, select] = useState("");
-  const d = query.data;
-  if (!d)
-    return query.error ? (
-      <ErrorLine error={query.error} />
-    ) : (
-      <p>Consolidating evidence…</p>
-    );
   function reveal(id: string) {
     show(true);
     select("");
@@ -91,11 +78,33 @@ export function Intelligence({ site }: { site: Site }) {
       const node = document.getElementById(id) as HTMLDetailsElement | null;
       if (node) {
         node.open = true;
-        node.scrollIntoView({ block: "nearest" });
-        node.focus();
+        node.scrollIntoView({ block: "start" });
+        node.focus({ preventScroll: true });
       }
     });
   }
+  return { route, query, all, show, filter, select, reveal };
+}
+export function Intelligence({
+  brief,
+}: {
+  brief: ReturnType<typeof useBrief>;
+}) {
+  const client = useQueryClient();
+  const { route, query, all, show, filter, select, reveal } = brief;
+  const request = useMutation({
+    mutationFn: (b: Brief) =>
+      api(route, "POST", { model: b.model, digest: b.digest, authorize: true }),
+    retry: false,
+    onSettled: () => client.invalidateQueries({ queryKey: ["intelligence"] }),
+  });
+  const d = query.data;
+  if (!d)
+    return query.error ? (
+      <ErrorLine error={query.error} />
+    ) : (
+      <p>Consolidating evidence…</p>
+    );
   function cite(line: Line) {
     return (
       <>
@@ -112,7 +121,7 @@ export function Intelligence({ site }: { site: Site }) {
               title={ref.label}
               onClick={() => reveal(id)}
             >
-              [{id.slice(1, 6)}]
+              Finding {d!.items.findIndex((item) => item.id === id) + 1}
             </button>
           ) : (
             <a
@@ -123,7 +132,7 @@ export function Intelligence({ site }: { site: Site }) {
               target="_blank"
               rel="noreferrer"
             >
-              [{id}]
+              {id === "CMS" ? "CMS" : ref.label}
             </a>
           );
         })}
@@ -148,7 +157,7 @@ export function Intelligence({ site }: { site: Site }) {
   return (
     <section className="intelligence">
       <h3>
-        Account brief <small>{d.mode}</small>
+        Supporting research <small>{d.mode}</small>
       </h3>
       {d.mode.includes("OpenAI") && <small>{d.model}</small>}
       <p>
@@ -276,16 +285,13 @@ export function Intelligence({ site }: { site: Site }) {
                     </p>
                     {o.excerpt !== o.value && <p>“{o.excerpt}”</p>}
                     {o.context && (
-                      <small>
-                        Purpose clue · “{o.context.excerpt}” · {o.context.id}
-                      </small>
+                      <small>Purpose clue · “{o.context.excerpt}”</small>
                     )}
                     <small>
                       {o.scope} · {o.decision}{" "}
                       {o.review && " · Source " + o.review} · {o.conflict}
                     </small>
                     <small>{s.reasons.join(" · ")}</small>
-                    <small>Proposal {o.id}</small>
                   </div>
                 );
               })}
