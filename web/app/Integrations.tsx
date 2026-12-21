@@ -165,7 +165,7 @@ function Controls({
     </form>
   );
 }
-export default function Integrations() {
+export default function Integrations({ openCrm }: { openCrm: () => void }) {
   const client = useQueryClient(),
     query = useTavily(),
     d = query.data;
@@ -233,7 +233,23 @@ export default function Integrations() {
       <div className="settingsContent">
         <div className="minor">Settings / Integrations</div>
         <h1>Integrations</h1>
-        <p>Manage the services used to research accounts.</p>
+        <p>Manage account research and commercial data connections.</p>
+        <section className="settingsBlock">
+          <div className="settingsHead">
+            <div className="rowline">
+              <span className="settingMark">
+                <Cable />
+              </span>
+              <div>
+                <h2>Custom CRM</h2>
+                <small>Read-only REST import · Manual sync</small>
+              </div>
+            </div>
+            <button className="outline" onClick={openCrm}>
+              Configure Custom CRM
+            </button>
+          </div>
+        </section>
         <section className="settingsBlock">
           <div className="settingsHead">
             <div className="rowline">

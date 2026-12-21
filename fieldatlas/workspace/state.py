@@ -103,6 +103,8 @@ class Workspace:
                 db.executescript((ROOT / "migrations/004.sql").read_text())
             if db.execute("PRAGMA user_version").fetchone()[0] < 5:
                 db.executescript((ROOT / "migrations/005.sql").read_text())
+            if db.execute("PRAGMA user_version").fetchone()[0] < 6:
+                db.executescript((ROOT / "migrations/006.sql").read_text())
             db.execute("BEGIN IMMEDIATE")
             initialize(self, db)
             history = {}

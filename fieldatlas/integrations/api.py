@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 
 from . import credentials, ledger
 from .intelligence import router as intelligence_router
+from .crm.api import router as crm_router
 from .base import ProviderError
 from ..discovery import service
 from ..workspace.verification import DB, WS, check
@@ -14,6 +15,7 @@ from ..source import now
 
 router = APIRouter(prefix="/api/v1")
 router.include_router(intelligence_router)
+router.include_router(crm_router)
 
 
 @router.get("/integrations/tavily")

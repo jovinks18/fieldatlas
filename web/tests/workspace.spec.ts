@@ -770,3 +770,59 @@ test("sales topics distinguish all five product areas and unsupported signals", 
   for (const field of [undefined, "telephone", "website"])
     expect(topicFor(field).product).toBe("General discovery");
 });
+
+test("Custom CRM setup, nested mapping, isolated preview, sync and disconnect", async ({
+  page,
+}) => {
+  await page.goto("/?page=settings");
+  await page.getByRole("button", { name: "Configure Custom CRM" }).click();
+  const crm = page.locator(".crm");
+  const button = (name: string) =>
+    crm.getByRole("button", { name, exact: true });
+  await expect(crm.locator(".crmHealth")).toHaveText("Disconnected");
+  await expect(button("Store credential")).toBeDisabled();
+  await button("Connection").click();
+  await expect(button("Sync now")).toBeDisabled();
+  await expect(button("Test connection")).toBeDisabled();
+  await button("Setup").click();
+  await crm.getByLabel("Base URL").fill("https://crm.invalid");
+  await crm.getByLabel("Authentication").selectOption("api_key");
+  await expect(crm.getByLabel("API key header")).toHaveValue("X-API-Key");
+  await crm.getByLabel("Resource path").fill("/fixture");
+  await crm.getByLabel("Records array path").fill("result.entries");
+  await button("Save configuration").click();
+  await button("Store credential").click();
+  await page
+    .getByRole("dialog")
+    .getByLabel("API key")
+    .fill("isolated-test-secret");
+  await button("Save to Keychain").click();
+  await expect(crm.getByLabel("Base URL")).toBeDisabled();
+  await button("Field mapping").click();
+  await button("Preview response").click();
+  await expect(crm.getByRole("status")).toContainText("1 sampled");
+  await expect(crm.locator("#crm-paths option")).toHaveCount(1);
+  await expect(crm.locator("#crm-paths option")).toHaveAttribute(
+    "value",
+    "business.id",
+  );
+  await crm.locator("#crm-external_id").fill("business.id");
+  await button("Save configuration").click();
+  await expect(crm.getByRole("status")).toContainText("Configuration saved");
+  await page.reload();
+  await button("Field mapping").click();
+  await expect(crm.locator("#crm-external_id")).toHaveValue("business.id");
+  await button("Connection").click();
+  await expect(button("Sync now")).toBeDisabled();
+  await button("Test connection").click();
+  await expect(button("Sync now")).toBeEnabled();
+  await button("Sync now").click();
+  await expect(crm.locator(".crmRun").first()).toContainText("1 updated");
+  await button("Sync now").click();
+  await expect(crm.locator(".crmRun").first()).toContainText("1 unchanged");
+  page.once("dialog", (dialog) => dialog.accept());
+  await button("Disconnect").click();
+  await expect(crm.locator(".crmHealth")).toHaveText("Disconnected");
+  await expect(button("Sync now")).toBeDisabled();
+  await expect(crm).not.toContainText("isolated-test-secret");
+});

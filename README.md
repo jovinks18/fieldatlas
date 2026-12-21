@@ -1,5 +1,11 @@
 # Fieldatlas · Healthcare market and territory intelligence
 
+## Milestone 8A · Custom CRM
+
+[Settings → Integrations → Custom CRM](http://127.0.0.1:3000/?page=settings&integration=crm) · [Read-only integration contract and validation checklist](MILESTONE_8A.md)
+
+The connector starts disconnected. Akomi’s API contract and credentials are still required for live validation. Existing CMS workflows run without them.
+
 ## Milestone 6 · Territory allocation and field planning
 
 [Expansion Planner](http://127.0.0.1:3000/?page=explorer&planner=1) · [My Day](http://127.0.0.1:3000/?page=day) · [Validation and limitations](MILESTONE_6.md)

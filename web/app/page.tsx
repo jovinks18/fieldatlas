@@ -71,6 +71,7 @@ import type { ResearchSelection } from "./Research";
 import { addDay } from "./daySelection";
 const Day = dynamic(() => import("./Day"), { ssr: false });
 const Integrations = dynamic(() => import("./Integrations"));
+const Crm = dynamic(() => import("./Crm"));
 const Research = dynamic(() => import("./Research").then((m) => m.Research), {
   ssr: false,
 });
@@ -884,7 +885,11 @@ function Workspace() {
         ) : explorer ? (
           <Explorer q={q} choose={choose} update={update} />
         ) : page === "settings" ? (
-          <Integrations />
+          q.integration === "crm" ? (
+            <Crm back={() => update({ integration: "" })} />
+          ) : (
+            <Integrations openCrm={() => update({ integration: "crm" })} />
+          )
         ) : page === "strategy" ? (
           <Strategy q={q} update={update} open={open} />
         ) : listHome ? (

@@ -71,9 +71,35 @@ if __name__ == "__main__":
             raise ProviderError("INVALID_CREDENTIALS", 401)
 
     registry.PROVIDERS["tavily"] = BlockNetwork
+    # Browser tests only. Keep the connector behind a memory keyring and a
+    # fixed in-process response even if the UI submits a different origin.
+    from fieldatlas.integrations.crm import api as crm
+
+    class MemoryKeychain:
+        def __init__(self):
+            self.values = {}
+
+        def get_password(self, service, account):
+            return self.values.get((service, account))
+
+        def set_password(self, service, account, value):
+            self.values[service, account] = value
+
+        def delete_password(self, service, account):
+            self.values.pop((service, account))
+
+    keychain = MemoryKeychain()
+    crm.keychain = lambda: keychain
+
+    def fixture_response(reader, resource, args):
+        assert reader.origin.hostname == "crm.invalid"
+        reader.used += 1
+        return {"result": {"entries": [{"business": {"id": "test-group"}, "notes": "private"}]}}
+
+    crm.Reader.fetch = fixture_response
     with ws.open() as db:
         db.execute(
-            "UPDATE integration_settings SET credential_id=?,status='CONNECTED',balance=75,balance_time=?",
+            "UPDATE integration_settings SET credential_id=?,status='CONNECTED',balance=75,balance_time=? WHERE provider='tavily'",
             [offline.identity, time.time()],
         )
         source = "https://cls.health/locations/gastroenterology-southeast-houston"
