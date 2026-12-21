@@ -1,5 +1,6 @@
 """The external API is operator-defined. Only these scalar business fields can cross into SQLite."""
 from datetime import datetime, timezone, date
+from decimal import Decimal, InvalidOperation
 import re
 from urllib.parse import urlsplit
 from typing import Literal
@@ -11,7 +12,7 @@ FIELDS = {
     "organizations": "name cms_org_id phone owner_id acquisition_source",
     "locations": "name organization_id cms_site_id cms_org_id address suite city state zip phone owner_id",
     "contacts": "name organization_id location_id role decision_maker",
-    "opportunities": "organization_id location_id owner_id stage opened_at closed_at reason_code acquisition_source",
+    "opportunities": "organization_id location_id owner_id stage opened_at closed_at reason_code acquisition_source amount currency",
     "stage_history": "opportunity_id stage occurred_at",
     "ownership_history": "organization_id location_id opportunity_id owner_id occurred_at",
     "activities": "kind representative_id organization_id location_id opportunity_id contact_id occurred_at",
@@ -221,6 +222,35 @@ class Config(Strict):
         return gaps
 
 
+def gaps(cfg, fields):
+    """List unmapped prerequisites. A tuple of fields is met by any one of them."""
+    mapped = (
+        {name + "." + k for name, r in cfg.resources.items() for k in r.fields}
+        if cfg
+        else set()
+    )
+    missing, providers = [], set()
+    for item in fields:
+        options = item if isinstance(item, tuple) else (item,)
+        found = [k for k in options if k in mapped]
+        ready = [k for k in found if not cfg.missing(k.split(".")[0])]
+        if not found:
+            missing.append(" or ".join(options))
+        if ready or found or len(options) == 1:
+            # One complete alternative is enough, so ignore any incomplete others.
+            providers.add((ready or found or options)[0].split(".")[0])
+    for resource in sorted(providers):
+        if cfg and resource in cfg.resources:
+            missing.extend(
+                resource + "." + k
+                for k in cfg.missing(resource)
+                if resource + "." + k not in missing
+            )
+    if "opportunities.stage" in fields and (not cfg or not cfg.stages):
+        missing.append("stage definitions")
+    return missing
+
+
 def timestamp(v):
     try:
         t = datetime.fromisoformat(v)
@@ -231,12 +261,28 @@ def timestamp(v):
         raise Problem("Expected a timestamp with a UTC offset.") from None
 
 
+def cents(v):
+    """Contract values become integer cents, so totals never accumulate float error."""
+    require(type(v) in (int, float, str), "Expected a numeric contract value.")
+    try:
+        value = Decimal(str(v).strip()) * 100
+        require(
+            value.is_finite() and 0 <= value <= 10**13 and value == int(value),
+            "Expected a positive contract value with at most two decimals.",
+        )
+    except InvalidOperation:
+        raise Problem("Expected a numeric contract value.") from None
+    return int(value)
+
+
 def scalar(field, v, secret):
     if v is None or v == "":
         return None
     if field in ("archived", "decision_maker"):
         require(isinstance(v, (int, bool)) and v in (0, 1), "Expected a boolean flag.")
         return int(v)
+    if field == "amount":
+        return cents(v)
     require(type(v) in (int, str), "Expected a scalar commercial field.")
     text = str(v).strip()
     require(
@@ -264,6 +310,8 @@ def scalar(field, v, secret):
         )
     elif field == "zip":
         valid = re.fullmatch(r"\d{5}(?:-?\d{4})?", text)
+    elif field == "currency":
+        valid = re.fullmatch(r"[A-Z]{3}", text)
     elif field == "state":
         valid = re.fullmatch(r"[A-Za-z]{2}", text)
     elif field in ("name", "address", "suite", "city", "role"):

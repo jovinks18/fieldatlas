@@ -51,7 +51,7 @@ Every resource requires `external_id`. Preserve leading zeros by supplying strin
 | Organizations | `name`, `cms_org_id` (CMS group PAC ID), `phone`, `owner_id`, `acquisition_source` |
 | Practice locations | `name`, `organization_id`, `cms_site_id` (Fieldatlas group-location ID), `cms_org_id`, `address`, `suite`, `city`, `state`, `zip`, `phone` |
 | Contacts | `name`, `organization_id`, `location_id`, `role`, `decision_maker` |
-| Opportunities | `organization_id`, `location_id`, `owner_id`, `stage`, `opened_at`, `closed_at`, `reason_code`, `acquisition_source` |
+| Opportunities | `organization_id`, `location_id`, `owner_id`, `stage`, `opened_at`, `closed_at`, `reason_code`, `acquisition_source`, `amount` (contract value, up to two decimals), `currency` (three-letter code) |
 | Stage history | Required `opportunity_id`, `stage`, `occurred_at` |
 | Ownership history | Required `owner_id`, `occurred_at` and exactly one of `organization_id`, `location_id`, `opportunity_id` per event |
 | Activities | Required `kind` and `occurred_at`. Optional `representative_id`, `organization_id`, `location_id`, `opportunity_id`, `contact_id` |

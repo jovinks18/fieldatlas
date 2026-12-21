@@ -88,12 +88,19 @@ if __name__ == "__main__":
         def delete_password(self, service, account):
             self.values.pop((service, account))
 
+    from fieldatlas.source import now
+    from commercial_fixture import dataset
+
+    commercial = dataset(now())
     keychain = MemoryKeychain()
     crm.keychain = lambda: keychain
 
     def fixture_response(reader, resource, args):
-        assert reader.origin.hostname == "crm.invalid"
         reader.used += 1
+        if reader.origin.hostname == "commercial.invalid":
+            # Clearly named test records, dated relative to today.
+            return commercial[resource.path.strip("/").replace("-", "_")]
+        assert reader.origin.hostname == "crm.invalid"
         return {"result": {"entries": [{"business": {"id": "test-group"}, "notes": "private"}]}}
 
     crm.Reader.fetch = fixture_response

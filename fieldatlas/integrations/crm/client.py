@@ -158,8 +158,13 @@ def inspect(data, r, secret):
             path = (prefix + "." if prefix else "") + k
             if not safe_path(path) or secret in path or len(paths) + len(arrays) >= 120:
                 continue
-            if fields and v is not None and type(v) in (int, str, bool):
-                paths[path] = {str: "text", int: "integer", bool: "boolean"}[type(v)]
+            if fields and v is not None and type(v) in (int, float, str, bool):
+                paths[path] = {
+                    str: "text",
+                    int: "integer",
+                    float: "number",
+                    bool: "boolean",
+                }[type(v)]
             else:
                 walk(v, path, fields)
 

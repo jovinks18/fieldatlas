@@ -16,6 +16,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import {
+  Gauge,
   Globe2,
   LayoutDashboard,
   Layers3,
@@ -72,6 +73,7 @@ import { addDay } from "./daySelection";
 const Day = dynamic(() => import("./Day"), { ssr: false });
 const Integrations = dynamic(() => import("./Integrations"));
 const Crm = dynamic(() => import("./Crm"));
+const Performance = dynamic(() => import("./Performance"));
 const Research = dynamic(() => import("./Research").then((m) => m.Research), {
   ssr: false,
 });
@@ -79,6 +81,7 @@ const TerritoryMap = dynamic(() => import("./Map"), { ssr: false });
 const workspaces = {
   gtm: [
     ["overview", "Overview", LayoutDashboard],
+    ["performance", "Performance", Gauge],
     ["explorer", "Markets", Globe2],
     ["planner", "Expansion Planner", Layers3],
     ["strategy", "Strategy", ChartNoAxesCombined],
@@ -362,7 +365,8 @@ function Workspace() {
   const page = pageFor(q),
     space = spaceFor(q),
     nav = workspaces[space],
-    founder = page === "overview" || page === "planner",
+    founder =
+      page === "overview" || page === "planner" || page === "performance",
     simpleHeader = founder || page === "research",
     explorer = page === "explorer",
     territory = page === "territory",
@@ -866,6 +870,18 @@ function Workspace() {
             planner={() => navigate("planner")}
             markets={(params) => replaceView({ page: "explorer", ...params })}
             openMarket={(m, s) => choose(m, "territory", s)}
+          />
+        ) : page === "performance" ? (
+          <Performance
+            q={q}
+            update={update}
+            connect={() =>
+              replaceView({
+                page: "settings",
+                space: "gtm",
+                integration: "crm",
+              })
+            }
           />
         ) : page === "research" ? (
           <Research

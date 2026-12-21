@@ -10,7 +10,7 @@ from ...workspace.verification import DB, WS, check
 from ...source import now
 from .. import credentials
 from .client import Reader, inspect, records
-from .contract import Config, FIELDS, REQUIRED, METRICS, Problem, STAGES, KINDS
+from .contract import Config, FIELDS, REQUIRED, METRICS, Problem, STAGES, KINDS, gaps
 from .store import sync
 
 router = APIRouter(prefix="/integrations/crm")
@@ -65,24 +65,10 @@ def key(entry, cfg):
 
 
 def metrics(db, cfg, last):
-    mapped = (
-        {name + "." + k for name, r in cfg.resources.items() for k in r.fields}
-        if cfg
-        else set()
-    )
     result, availability = {}, {}
     for metric, fields in METRICS.items():
-        missing = [k for k in fields if k not in mapped]
+        missing = gaps(cfg, fields)
         providers = {k.split(".")[0] for k in fields}
-        for resource in sorted(providers):
-            if cfg and resource in cfg.resources:
-                missing.extend(
-                    resource + "." + k
-                    for k in cfg.missing(resource)
-                    if resource + "." + k not in missing
-                )
-        if "opportunities.stage" in fields and (not cfg or not cfg.stages):
-            missing.append("stage definitions")
         result[metric] = missing
         if missing:
             continue
@@ -133,7 +119,7 @@ def settings(db: DB, ws: WS):
         "SELECT count(*) FROM crm_opportunities WHERE source=? AND archived=0 AND stage_class IS NULL",
         [source],
     ).fetchone()[0]
-    gaps, availability = metrics(db, cfg, last)
+    missing, availability = metrics(db, cfg, last)
     return dict(
         config=cfg,
         fields=FIELDS,
@@ -141,7 +127,7 @@ def settings(db: DB, ws: WS):
         stage_options=STAGES,
         activity_options=KINDS,
         missing={n: cfg.missing(n) for n in cfg.resources} if cfg else {},
-        metrics=gaps,
+        metrics=missing,
         availability=availability,
         keychain=keychain() is not None,
         configured=configured,

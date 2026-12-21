@@ -352,9 +352,11 @@ def create_app(data=None, path=None):
     app.include_router(research)
     from ..markets.api import router as markets
     from ..planning.api import router as planning
+    from ..performance.api import router as performance
 
     app.include_router(markets)
     app.include_router(planning)
+    app.include_router(performance)
     app.include_router(integrations)
     return app
 

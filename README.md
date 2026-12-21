@@ -1,5 +1,11 @@
 # Fieldatlas · Healthcare market and territory intelligence
 
+## Milestone 8C · Commercial performance
+
+[GTM → Performance](http://127.0.0.1:3000/?page=performance) · [Metric definitions, setup and limitations](MILESTONE_8C.md)
+
+Founder metrics, pipeline exceptions and partner results from synced CRM records. It shows a setup guide until a CRM is connected.
+
 ## Milestone 8A · Custom CRM
 
 [Settings → Integrations → Custom CRM](http://127.0.0.1:3000/?page=settings&integration=crm) · [Read-only integration contract and validation checklist](MILESTONE_8A.md)
