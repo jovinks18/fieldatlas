@@ -2138,3 +2138,192 @@ dialog:has(.research > form) {
     flex-wrap: wrap;
   }
 }
+
+/* Allocation and field planning */
+.planGrid,
+.itinerary,
+.planOutput,
+.setupPlan,
+.planning .pair,
+.planStats,
+.difference,
+.stopSetup {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  min-width: 0;
+}
+.planGrid {
+  grid-template-columns: minmax(245px, 24%) minmax(0, 1fr);
+  align-items: start;
+}
+.setupPlan label:not(.check),
+.stopSetup label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.setupPlan :is(input:not([type="checkbox"]), select),
+.stopSetup input {
+  width: 100%;
+  min-width: 0;
+}
+.setupPlan .check {
+  margin-top: 8px;
+}
+.setupPlan .planChip {
+  background: var(--tint);
+  color: #164699;
+  margin-top: 6px;
+  white-space: normal;
+  text-align: left;
+}
+.addMarket,
+.dayName {
+  color: var(--blue);
+  padding-left: 0;
+}
+.planning .pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 4px 0 0;
+}
+.planStats {
+  grid-template-columns: repeat(4, 1fr);
+}
+.planStats > div + div {
+  padding-left: 20px;
+  border-left: 1px solid var(--line);
+}
+.planStats strong {
+  font-size: 23px;
+  letter-spacing: -0.6px;
+}
+.planStats > div:first-child strong {
+  color: var(--blue);
+}
+.planTable {
+  margin: 13px 0;
+}
+.planTable :is(td, th) {
+  padding: 8px;
+  max-width: none;
+}
+.planTable th:nth-child(2) {
+  position: static;
+  border: 0;
+}
+.planTable td button,
+.scorePill {
+  color: var(--blue);
+}
+.scorePill,
+.visit b span {
+  padding: 4px 7px;
+  border-radius: 6px;
+  background: var(--tint);
+  font-weight: 600;
+}
+.scopeNote summary {
+  cursor: pointer;
+  font-weight: 550;
+}
+.scopeNote p,
+.scopeNote .between {
+  margin: 10px 0;
+}
+.difference {
+  grid-template-columns: 1fr 1fr 1fr;
+  border-top: 1px solid var(--line);
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+}
+.stopSetup {
+  grid-template-columns: 1fr 72px 250px auto;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+  margin-top: 10px;
+  gap: 10px;
+}
+.stopSetup .status {
+  margin-top: 5px;
+}
+.itinerary {
+  grid-template-columns: minmax(0, 1fr) minmax(330px, 35%);
+  align-items: start;
+}
+.daySchedule {
+  max-height: calc(100dvh - 170px);
+  overflow: auto;
+}
+.dayMap {
+  height: clamp(310px, 43vh, 550px);
+  margin: 12px 0 6px;
+  border-radius: 7px;
+}
+.dayMap .dayPin,
+.visit b span {
+  background: var(--blue);
+  color: white;
+}
+.dayMap .dayPin {
+  border-radius: 18px;
+  border: 2px solid white;
+  min-width: 31px;
+  box-shadow: 0 1px 4px #082e6655;
+  font-weight: 650;
+}
+.visit {
+  border-top: 1px solid var(--line);
+  margin: 10px -8px;
+  padding: 12px 8px 3px;
+}
+.visit .between:last-child {
+  margin-top: 6px;
+}
+.visit .dayName {
+  padding: 7px 0 3px;
+  text-align: left;
+  white-space: normal;
+  font-weight: 600;
+}
+.selectedVisit {
+  background: var(--tint);
+}
+.bulk {
+  flex-wrap: wrap;
+}
+@media (max-width: 1200px) {
+  .stopSetup {
+    grid-template-columns: 1fr 75px;
+    gap: 10px;
+  }
+  .planning .stopSetup .pair {
+    max-width: 300px;
+  }
+}
+@media (max-width: 990px) {
+  .itinerary,
+  .planGrid,
+  .difference {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .planStats {
+    grid-template-columns: 1fr 1fr;
+  }
+  .planStats > div + div {
+    padding-left: 0;
+    border: 0;
+  }
+  .daySchedule {
+    max-height: none;
+  }
+  .explorerHeading .between,
+  .planning .between {
+    flex-wrap: wrap;
+  }
+  .planning .stopSetup {
+    grid-template-columns: minmax(0, 1fr) 62px;
+  }
+}

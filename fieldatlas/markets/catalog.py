@@ -81,6 +81,7 @@ class Catalog:
         state=None,
         keys=(),
         limit=50,
+        cursor=None,
     ):
         weights = self.conf["weights"][scenario]
         score = "+".join(f"n.{f}*{w}" for f, w in zip(FACTORS, weights))
@@ -92,7 +93,10 @@ class Catalog:
         if keys:
             extra += " AND key IN (select unnest(?))"
             args.append(list(keys))
-        result = self.query(
+        run = (
+            self.query if cursor is None else lambda sql, args: rows(cursor, sql, args)
+        )
+        result = run(
             f"""WITH base AS (
          SELECT g.* EXCLUDE(aliases),coalesce(m.eligible,0) eligible,coalesce(m.orgs,0) orgs,
           coalesce(m.high_count,0) high_count,coalesce(m.multi,0) multi,m.complete,

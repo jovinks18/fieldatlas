@@ -83,3 +83,12 @@ market-scores:
 markets: market-index
 market-report:
 	$(PY) -m fieldatlas.markets.report
+
+.PHONY: roads-setup roads route-benchmark
+roads-setup:
+	python3.12 -m venv data/road-env
+	data/road-env/bin/python -m pip install --only-binary=:all: pyvalhalla==3.9.3
+roads:
+	data/road-env/bin/python fieldatlas/planning/roads.py build
+route-benchmark:
+	$(PY) -m fieldatlas.planning.benchmark

@@ -65,6 +65,8 @@ def compute(data, path=None):
             [cfg["bands"]["high"], conf["prior_sites"]],
         )
         db.execute((SQL / "markets.sql").read_text())
+        db.execute((SQL / "market_factors.sql").read_text())
+        db.execute("DROP TABLE geography; DROP TABLE crosswalk; DROP TABLE qualifying")
         db.commit()
         print(
             db.execute(

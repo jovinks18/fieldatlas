@@ -5,6 +5,7 @@ from pydantic import Field, StrictBool
 from ..workspace.verification import Body, WS, check
 from ..workspace.queries import Target
 from .catalog import KINDS
+from .expansion import Expansion, allocate, reconcile
 from .territory import locate
 
 router = APIRouter(prefix="/api/v1/markets")
@@ -60,3 +61,13 @@ class Selection(Body):
 def geocode(ws: WS, selection: Selection):
     check(selection.confirm, "Confirm selected Census lookup", 422)
     return locate(ws, selection.market, selection.ids)
+
+
+@router.post("/expansion")
+def expansion(ws: WS, plan: Expansion):
+    return allocate(catalog(ws), plan)
+
+
+@router.get("/houston")
+def houston(ws: WS):
+    return reconcile(catalog(ws))

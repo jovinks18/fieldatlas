@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-query";
 import {
   Globe2,
+  CalendarDays,
   ArrowDownWideNarrow,
   Bookmark,
   ChartNoAxesCombined,
@@ -52,9 +53,18 @@ import {
   Empty,
 } from "./core";
 import { AccountsTable, Strategy } from "./Workspaces";
-import { MarketSelector, Explorer, Market, home, remember } from "./Markets";
+import {
+  MarketSelector,
+  Explorer,
+  ExpansionPlanner,
+  Market,
+  home,
+  remember,
+} from "./Markets";
 import { AccountDetail } from "./Detail";
 import type { ResearchSelection } from "./Research";
+import { addDay } from "./daySelection";
+const Day = dynamic(() => import("./Day"), { ssr: false });
 const Integrations = dynamic(() => import("./Integrations"));
 const Research = dynamic(() => import("./Research").then((m) => m.Research), {
   ssr: false,
@@ -64,6 +74,7 @@ const nav = [
   ["explorer", "Market Explorer", Globe2],
   ["territory", "Territory", MapIcon],
   ["accounts", "Accounts", Table2],
+  ["day", "My Day", CalendarDays],
   ["verification", "Verification", ClipboardCheck],
   ["strategy", "Strategy", ChartNoAxesCombined],
   ["lists", "Saved lists", Bookmark],
@@ -426,6 +437,7 @@ function Workspace() {
     enabled:
       loaded &&
       !explorer &&
+      page !== "day" &&
       page !== "settings" &&
       page !== "strategy" &&
       (!list || !!q.list_id),
@@ -463,7 +475,11 @@ function Workspace() {
     },
     onError: (e) => notify(e.message),
   });
-  function choose(m: Market, destination = page) {
+  function choose(
+    m: Market,
+    destination = page,
+    specialty = q.specialty || (explorer ? "all" : "orthopedic"),
+  ) {
     remember(m);
     const region =
       explorer &&
@@ -478,7 +494,7 @@ function Workspace() {
       market: m.key,
       region,
       page: destination,
-      specialty: q.specialty || (explorer ? "all" : "orthopedic"),
+      specialty,
       scenario: q.scenario || "",
     });
     pick(new Set());
@@ -639,7 +655,11 @@ function Workspace() {
             <Menu />
           </button>
           <h2>{nav.find((n) => n[0] === page)?.[1]}</h2>
-          {page === "settings" ? (
+          {page === "day" || (explorer && q.planner) ? (
+            <span className="market">
+              {page === "day" ? "Local road planning" : "Territory allocation"}
+            </span>
+          ) : page === "settings" ? (
             <span className="market">Integrations</span>
           ) : (
             <>
@@ -698,7 +718,15 @@ function Workspace() {
             </>
           )}
         </header>
-        {explorer ? (
+        {page === "day" ? (
+          <Day open={open} accounts={() => navigate("accounts")} />
+        ) : explorer && q.planner ? (
+          <ExpansionPlanner
+            choose={(m) => choose(m, "territory", "all")}
+            openMarket={(m, s) => choose(m, "territory", s)}
+            back={() => update({ planner: "" })}
+          />
+        ) : explorer ? (
           <Explorer q={q} choose={choose} update={update} />
         ) : page === "settings" ? (
           <Integrations />
@@ -833,6 +861,25 @@ function Workspace() {
               </div>
               {selected.size > 0 && (
                 <div className="bulk">
+                  {!verification && (
+                    <button
+                      className="outline"
+                      onClick={() => {
+                        if (
+                          !addDay([...selected], q.specialty || "orthopedic")
+                        ) {
+                          notify(
+                            "My Day holds 11 stops. Remove stops or select fewer locations.",
+                          );
+                          return;
+                        }
+                        navigate("day");
+                      }}
+                    >
+                      <CalendarDays />
+                      Add to My Day
+                    </button>
+                  )}
                   <button
                     className="outline"
                     onClick={() =>

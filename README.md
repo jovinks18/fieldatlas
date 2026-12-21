@@ -1,5 +1,42 @@
 # Fieldatlas · Healthcare market and territory intelligence
 
+## Milestone 6 · Territory allocation and field planning
+
+[Expansion Planner](http://127.0.0.1:3000/?page=explorer&planner=1) · [My Day](http://127.0.0.1:3000/?page=day) · [Validation and limitations](MILESTONE_6.md)
+
+This workspace already has the M5C catalog, road graph and geocodes. Start the app with `FIELDATLAS_ALLOW_PAID_OPENAI=0 make dev`. On another machine follow the M5C setup below. Expansion uses that index directly. Routing additionally needs a local [Valhalla](https://valhalla.github.io/valhalla/bindings/python/) graph. These optional commands reproduce the installed coverage with Python 3.12 and a supported pyvalhalla wheel. Run them from the repository root while services are stopped. Reuse existing extracts whenever available. The Seattle URL rolls forward and old Texas snapshots may expire.
+
+```sh
+make roads-setup
+mkdir -p data/roads
+curl -fLsS -o data/roads/texas.osm.pbf https://download.geofabrik.de/north-america/us/texas/texas-261220.osm.pbf
+curl -fLsS -o data/roads/seattle.osm.pbf https://download.bbbike.org/osm/bbbike/Seattle/Seattle.osm.pbf
+shasum -a 256 data/roads/*.osm.pbf
+make roads
+FIELDATLAS_ALLOW_PAID_OPENAI=0 make dev
+```
+
+Budget at least 10 GB of free build space for these two extracts. The completed tiles occupy about 1.8 GiB here. To cover another market supply a properly merged OSM PBF covering the full drive in `data/roads` and run `make roads`. All files ending in `.osm.pbf` in that folder are included. Avoid overlapping extracts. Each new graph version has its own tile directory and cache namespace. The graph, sources, Python environment and cached matrices stay under ignored `data/`. Local cache entries include calculated geometry. Use public or business endpoints if the machine is shared.
+
+1. Open **Market Explorer → Expansion Planner**. Edit existing markets, minimum sites and organizations, specialties, states and strategy. Expand overlap and Houston scope for the exclusions. Use a row arrow to open Territory.
+2. Select practices from Territory, Accounts or a saved list and choose **Add to My Day**. Selection persists in this browser. If needed, geocode explicitly in Territory. Unmapped and excluded offices cannot be routed.
+3. Choose start and end practices or coordinates in latitude, longitude order. Enter same-day local hours, optional fixed breaks, service durations, the stop limit and any windows. Simulate first. A confirmed itinerary requires every location to be Visit ready, explicit attestation and every window. Plans never update readiness, book appointments or send messages.
+4. Click a numbered pin to focus a stop or a practice name for its brief. External directions send the leg endpoints to Google Maps only when opened. The existing OpenFreeMap basemap uses network access. Routing makes no external API calls.
+
+Use cached eligible, mapped sites in postal Houston and the Austin and Seattle city areas for the benchmark. It needs at least nine distinct coordinates per market. Replay the saved run before generating a new one if your cache has changed. Replay requires only the app environment and the JSON file.
+
+```sh
+make route-benchmark
+.venv/bin/python -m fieldatlas.planning.benchmark --replay outputs/planning/benchmark.json
+.venv/bin/python -m pytest -q tests/test_planning.py tests/test_markets.py
+(cd web && npm test -- -g "expansion allocation|my day from accounts")
+FIELDATLAS_TAVILY_LIVE=0 FIELDATLAS_ALLOW_PAID_OPENAI=0 FIELDATLAS_NO_KEYCHAIN=1 make test
+NEXT_TELEMETRY_DISABLED=1 FIELDATLAS_ALLOW_PAID_OPENAI=0 FIELDATLAS_TAVILY_LIVE=0 make test-e2e
+NEXT_TELEMETRY_DISABLED=1 make build
+```
+
+Stop the development server before running browser tests or building. Test servers isolate the review database. Road-specific integration checks require the local graph covering Houston.
+
 ## Milestone 5C · Nationwide Market Explorer
 
 [Validation, rankings and methodology](MILESTONE_5C.md) · [Open Market Explorer](http://127.0.0.1:3000/) · [Original Houston territory](http://127.0.0.1:3000/?page=territory&market=postal%3ATX%3AHOUSTON&specialty=orthopedic)

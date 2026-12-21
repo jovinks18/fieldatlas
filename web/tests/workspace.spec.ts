@@ -482,3 +482,60 @@ test("market explorer, geographic search, comparison and scoped territory", asyn
   ).toBeLessThanOrEqual(390);
   await shot(page, "market-mobile");
 });
+
+test("expansion allocation, reconciliation and regional preferences", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Expansion Planner" }).click();
+  await expect(page.locator(".planTable tbody tr")).toHaveCount(7);
+  await expect(page.locator(".scopeNote").last()).toContainText(
+    "Houston scope",
+  );
+  await shot(page, "expansion-planner");
+  await page.getByText(/Houston scope/).click();
+  await expect(page.locator(".difference").first()).toBeVisible();
+  await page.getByLabel("New reps").fill("2");
+  await page.getByLabel("Commercial strategy").selectOption("regional");
+  await page.getByLabel("Limit to states").fill("TX");
+  await expect(page.locator(".planTable tbody tr")).toHaveCount(2);
+  await expect(page.locator(".planTable tbody tr").first()).toContainText(
+    "In region",
+  );
+  await page.locator(".planTable tbody button").first().click();
+  await expect(page.locator(".card").first()).toBeVisible();
+});
+
+test("my day from accounts, persisted selection, simulation and brief", async ({
+  page,
+}) => {
+  await page.goto("/?page=accounts&mapped=true");
+  const picks = page.locator("tbody input[type=checkbox]");
+  for (let i = 0; i < 6; i++) await picks.nth(i).check();
+  await page.getByRole("button", { name: "Add to My Day" }).click();
+  await expect(page.locator(".stopSetup")).toHaveCount(6);
+  await page.reload();
+  await expect(page.locator(".stopSetup")).toHaveCount(6);
+  await expect(
+    page.getByLabel("Plan type").locator("option[value=confirmed]"),
+  ).toBeDisabled();
+  await shot(page, "my-day-settings");
+  const fs = await import("node:fs");
+  if (!fs.existsSync("../data/roads/manifest.json")) return;
+  await page.getByRole("button", { name: "Simulate route" }).click();
+  await expect(page.getByText("Simulated itinerary")).toBeVisible();
+  await expect(page.locator(".dayPin").first()).toBeVisible();
+  await expect(page.locator(".visit")).toHaveCount(6);
+  await expect(page.locator(".visit a").first()).toHaveAttribute(
+    "href",
+    /maps\/dir/,
+  );
+  await page.waitForTimeout(2000);
+  await shot(page, "my-day");
+  await page.locator(".dayName").first().click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByText("Edit plan").click();
+  await page.getByRole("button", { name: "Clear day" }).click();
+  await expect(page.getByText("No stops selected")).toBeVisible();
+});
