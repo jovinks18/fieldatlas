@@ -117,7 +117,7 @@ test.describe.serial("commercial performance", () => {
     await expect(
       perf.getByRole("heading", { name: "Connect your CRM" }),
     ).toBeVisible();
-    await expect(perf.locator(".perfLead")).toHaveCount(0);
+    await expect(perf.locator(".perfCards")).toHaveCount(0);
     await expect(perf.locator(".perfResources li")).toHaveCount(11);
     await perf.locator("summary", { hasText: "Pipeline review" }).click();
     await expect(perf.getByText("Overdue follow-up")).toBeVisible();
@@ -137,7 +137,7 @@ test.describe.serial("commercial performance", () => {
     await page.goto("/?page=performance&period=year");
     const tile = (k: string) => page.locator(`[data-metric="${k}"]`);
     await expect(tile("signed").locator("dd")).not.toHaveText("—");
-    await expect(tile("ramp").locator("dd")).toContainText("wk");
+    await expect(tile("ramp").locator("dd")).toContainText("weeks");
     await expect(tile("active_partners").locator("dd")).toHaveText(
       "Not available",
     );
@@ -191,8 +191,35 @@ test.describe.serial("commercial performance", () => {
     await page.getByRole("button", { name: "Pipeline review" }).click();
     const rows = page.locator(".perfDeals tbody tr");
     await expect(rows).toHaveCount(7);
+    const side = page.getByRole("region", { name: "Selected deal" });
+    await expect(page.locator(".perf h1")).toHaveText(
+      "Three deals need action now",
+    );
+    await expect(page.locator(".perfDeals thead b")).toHaveText([
+      "Act now",
+      "Demos coming up",
+      "Going quiet",
+    ]);
+    await expect(side).toContainText("1 of 7");
     await shot(page, "08-pipeline");
-    await page.getByRole("button", { name: /^Too long in stage/ }).click();
+    await side.getByRole("button", { name: "Previous" }).click();
+    await expect(side).toContainText("7 of 7");
+    await expect(rows.last().getByRole("button")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await rows.filter({ hasText: "Test Practice 11" }).click();
+    await expect(side).toContainText("55 days in Proposal, limit 30");
+    await expect(side.locator('[aria-current="date"]')).toContainText("Today");
+    await page.getByRole("button", { name: "Group by rep" }).click();
+    await expect(page.locator(".perfDeals thead b").first()).toHaveText(
+      "No owner",
+    );
+    await expect(side.getByRole("heading").first()).toHaveText(
+      "Test Practice 11",
+    );
+    await page.getByRole("button", { name: "Group by urgency" }).click();
+    await page.getByRole("button", { name: /^Stuck in stage/ }).click();
     await expect(rows).toHaveCount(2);
     await page.getByRole("button", { name: "Review settings" }).click();
     await dialog.getByLabel("Stage limit (days)").fill("50");
@@ -203,7 +230,7 @@ test.describe.serial("commercial performance", () => {
     await shot(page, "09-review-settings");
     await dialog.getByRole("button", { name: "Save settings" }).click();
     await expect(rows).toHaveCount(1);
-    await expect(rows.getByRole("link")).toHaveAttribute(
+    await expect(side.getByRole("link")).toHaveAttribute(
       "href",
       "https://crm.example/deals/opp11",
     );
@@ -215,6 +242,10 @@ test.describe.serial("commercial performance", () => {
     );
     await shot(page, "10-partners");
     await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("button", { name: "Pipeline review" }).click();
+    await rows.first().click();
+    await expect(dialog).toContainText("Suggested next action");
+    await dialog.getByRole("button", { name: "Close" }).click();
     await page
       .getByRole("button", { name: "Performance", exact: true })
       .last()

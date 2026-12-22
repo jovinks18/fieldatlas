@@ -681,7 +681,12 @@ function Workspace() {
   const sideOpen = mobile ? " open" : "";
   const fallback = failed || !mapped.length;
   return (
-    <main className={collapsed ? "collapsed" : ""}>
+    <main
+      className={
+        // The new shell is on trial here before the other screens move to it.
+        (page === "performance" ? "calm" : "") + (collapsed ? " collapsed" : "")
+      }
+    >
       {mobile && (
         <button
           className="mobileback"
@@ -717,6 +722,12 @@ function Workspace() {
             );
           })}
         </div>
+        {page === "performance" && (
+          <MarketSelector
+            market=""
+            choose={(m) => choose(m, "explorer", q.specialty || "all")}
+          />
+        )}
         <nav aria-label={space === "gtm" ? "GTM" : "Sales"}>
           {nav.map(([k, v, Icon]) => (
             <button
@@ -797,7 +808,7 @@ function Workspace() {
               ? "Settings"
               : nav.find((n) => n[0] === page)?.[1]}
           </h2>
-          {simpleHeader ? (
+          {page === "performance" ? null : simpleHeader ? (
             <div className="topContext">
               <MarketSelector
                 market=""

@@ -1,5 +1,5 @@
 "use client";
-import { Fragment, useState } from "react";
+import { Fragment, ReactNode, useState } from "react";
 import {
   keepPreviousData,
   useMutation,
@@ -12,7 +12,6 @@ import {
   ChevronRight,
   CircleDashed,
   ExternalLink,
-  SlidersHorizontal,
   X,
 } from "lucide-react";
 import { api, Dialog, Empty, ErrorLine, Query, SetQuery } from "./core";
@@ -108,6 +107,7 @@ type Deal = {
 type Pipeline = Base & {
   rules: (Metric & { unknown: number })[];
   items: Deal[];
+  thresholds: Preferences;
 };
 type Partners = Base & {
   totals: Metric[];
@@ -162,6 +162,56 @@ const periods: Query = {
   year: "Year to date",
   custom: "Custom range",
 };
+/** How a chosen period reads inside a headline. Custom ranges use their dates. */
+const spoken: Query = {
+  quarter: "this quarter",
+  last: "last quarter",
+  days: "in 90 days",
+  year: "this year",
+};
+/** Shorter names for cards that show their own context underneath. */
+const brief: Query = {
+  ramp: "First signature",
+  per_rep: "Signed per rep",
+  active_partners: "Active partners",
+  partner_signed: "Partner-sourced",
+};
+/** Column titles. The full name and definition stay in the tooltip. */
+const columns: Query = {
+  signed: "Signed",
+  decision_maker: "Decision-maker",
+  cycle: "Sales cycle",
+  partner_qualified: "Qualified",
+  partner_demos: "With a demo",
+  partner_signed: "Signed",
+  partner_revenue: "Contract value",
+};
+/** Conversion rates in reading order. Each one follows its own practices. */
+const steps: Record<string, [string, string]> = {
+  decision_maker: [
+    "Decision-maker contacted",
+    "Contacted practices with a recorded role",
+  ],
+  outreach_demo: [
+    "Outreach to demo",
+    "Practices first contacted in this period",
+  ],
+  demo_signature: [
+    "Demo to signature",
+    "Practices with a first demo in this period",
+  ],
+};
+const checks: Query = {
+  missing_owner: "Missing owner",
+  overdue: "Overdue",
+  upcoming_demo: "Upcoming demo",
+  missing_next: "No next step",
+  inactive: "Inactive",
+  stalled: "Stuck in stage",
+};
+/** One mark per practice stays countable up to these sizes. */
+const MARKS = 24;
+const CELL_MARKS = 8;
 const roles: Query = {
   counted: "Counted",
   base: "In the denominator only",
@@ -198,6 +248,15 @@ const one = (n: number) =>
   n.toLocaleString("en-US", { maximumFractionDigits: 1 });
 const plural = (n: number, word: string) =>
   n.toLocaleString() + " " + word + (n === 1 ? "" : "s");
+/** "Three deals" at the start of a sentence, digits from ten up. */
+const count = (n: number, word: string) =>
+  (["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"][n] ||
+    (n === 9 ? "Nine" : n.toLocaleString())) +
+  " " +
+  word +
+  (n === 1 ? "" : "s");
+const since = (from: string, to: string) =>
+  Math.round((Date.parse(to) - Date.parse(from)) / 864e5);
 
 function money({ currency, cents }: Money) {
   const options = { maximumFractionDigits: cents % 100 ? 2 : 0 };
@@ -394,93 +453,234 @@ function Welcome({ d, connect }: { d: Base; connect: () => void }) {
   );
 }
 
+/** Split a figure so its unit can sit smaller beside it. */
+function parts(m: Metric): [string, string] {
+  const n = m.value;
+  if (typeof n === "number") {
+    if (m.unit === "weeks") return [one(n), n === 1 ? "week" : "weeks"];
+    if (m.unit === "days") return [one(n), n === 1 ? "day" : "days"];
+    if (m.key === "partner_signed" && m.over)
+      return [show(m.unit, n), "of " + m.over];
+  }
+  return [show(m.unit, n), ""];
+}
+function Figure({
+  m,
+  open,
+  setup,
+}: {
+  m: Metric;
+  open: (d: Drill) => void;
+  setup: () => void;
+}) {
+  if (m.status === "unavailable")
+    return (
+      <button className="words" onClick={setup}>
+        Not available
+      </button>
+    );
+  const [value, unit] = parts(m);
+  return (
+    <button
+      className={
+        m.status === "unconfirmed" ? "words" : m.value === null ? "none" : ""
+      }
+      aria-label={m.label + ", " + show(m.unit, m.value) + ". Show records"}
+      onClick={() => open({ metric: m.key })}
+    >
+      {m.status === "unconfirmed" ? (
+        "Unconfirmed"
+      ) : (
+        <>
+          {value}
+          {unit && <span> {unit}</span>}
+        </>
+      )}
+    </button>
+  );
+}
+/** What a figure rests on. Dates appear only when they differ from the page's. */
+function Notes({ m, hide }: { m: Metric; hide?: boolean }) {
+  if (m.status === "unavailable") return <small>Needs more CRM fields</small>;
+  const text =
+    m.key === "partner_signed" && m.status === "ok"
+      ? "Practices signed"
+      : basis(m);
+  return (
+    <>
+      {text && !hide && <small>{text}</small>}
+      {m.window.kind !== "period" && !hide && <small>{span(m)}</small>}
+      {!!m.missing && (
+        <small className="partial">
+          {plural(m.missing, "record")} missing data
+        </small>
+      )}
+      {!!m.ignored.length && (
+        <small className="partial">
+          {m.ignored.join(" and ").replace(/^./, (s) => s.toUpperCase())} filter
+          not applied
+        </small>
+      )}
+    </>
+  );
+}
 function Tiles({
   items,
   open,
-  lead,
   setup,
 }: {
   items: Metric[];
   open: (d: Drill) => void;
-  lead?: boolean;
   setup: () => void;
 }) {
   return (
-    <dl className={lead ? "founderMetrics perfLead" : "perfTiles"}>
+    <dl className="perfCards">
       {items.map((m) => (
         <div key={m.key} data-metric={m.key}>
-          <dt>{m.label}</dt>
-          <dd
-            className={
-              ["unavailable", "unconfirmed"].includes(m.status)
-                ? "none words"
-                : m.value === null
-                  ? "none"
-                  : ""
-            }
-          >
-            {m.status === "unavailable" ? (
-              <button onClick={setup}>Not available</button>
-            ) : (
-              <button
-                aria-label={
-                  m.label + ", " + show(m.unit, m.value) + ". Show records"
-                }
-                onClick={() => open({ metric: m.key })}
-              >
-                {m.status === "unconfirmed"
-                  ? "Unconfirmed"
-                  : show(m.unit, m.value)}
-              </button>
-            )}
+          <dt title={m.label}>{brief[m.key] || m.label}</dt>
+          <dd>
+            <Figure m={m} open={open} setup={setup} />
           </dd>
-          {m.status === "unavailable" ? (
-            <small>Needs more CRM fields</small>
-          ) : (
-            <>
-              {basis(m) && <small>{basis(m)}</small>}
-              <small>{span(m)}</small>
-              {!!m.missing && (
-                <small className="partial">
-                  {plural(m.missing, "record")} missing data
-                </small>
-              )}
-              {!!m.ignored.length && (
-                <small className="partial">
-                  {m.ignored
-                    .join(" and ")
-                    .replace(/^./, (s) => s.toUpperCase())}{" "}
-                  filter not applied
-                </small>
-              )}
-            </>
-          )}
+          <Notes m={m} />
         </div>
       ))}
     </dl>
+  );
+}
+/** One mark per practice, or a plain ratio bar once there are too many to count. */
+function Share({
+  of,
+  over,
+  marks,
+}: {
+  of: number;
+  over: number;
+  marks: boolean;
+}) {
+  return (
+    <span
+      className={marks ? "perfMarks" : "perfRatio"}
+      role="img"
+      aria-label={of + " of " + plural(over, "practice")}
+    >
+      {marks ? (
+        Array.from({ length: over }, (_, i) => (
+          <i key={i} className={i < of ? "on" : ""} />
+        ))
+      ) : (
+        <i style={{ width: (100 * of) / over + "%" }} />
+      )}
+    </span>
+  );
+}
+function Conversion({
+  items,
+  open,
+  setup,
+}: {
+  items: Metric[];
+  open: (d: Drill) => void;
+  setup: () => void;
+}) {
+  const largest = Math.max(0, ...items.map((m) => m.over || 0));
+  const marks = largest <= MARKS;
+  return (
+    <section>
+      <h2>Where practices drop off</h2>
+      {!!largest && (
+        <p className="perfNote">
+          {marks
+            ? "One square is one practice. Filled squares moved forward. "
+            : "The filled part of each bar moved forward. "}
+          Each row counts its own set of practices.
+        </p>
+      )}
+      <dl className="perfSteps">
+        {items.map((m) => (
+          <div key={m.key} data-metric={m.key}>
+            <dt>
+              {steps[m.key][0]}
+              <small>{steps[m.key][1]}</small>
+              <Notes m={m} hide />
+            </dt>
+            <dd>
+              {!!m.over && (
+                <Share of={m.counted || 0} over={m.over} marks={marks} />
+              )}
+              <div>
+                <Figure m={m} open={open} setup={setup} />
+                {m.status === "ok" ? (
+                  <small>
+                    {m.counted} of {m.over}
+                  </small>
+                ) : (
+                  m.status !== "unavailable" && <small>{m.message}</small>
+                )}
+              </div>
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+function Activity({
+  items,
+  open,
+  setup,
+}: {
+  items: Metric[];
+  open: (d: Drill) => void;
+  setup: () => void;
+}) {
+  return (
+    <section>
+      <h2>Activity</h2>
+      <dl className="perfList">
+        {items.map((m) => (
+          <div key={m.key} data-metric={m.key}>
+            <dt>
+              {m.label}
+              <Notes m={m} hide={m.key !== "cycle" && m.status === "ok"} />
+            </dt>
+            <dd>
+              <Figure m={m} open={open} setup={setup} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
 function Cell({
   info,
   cell,
   open,
+  marks,
 }: {
   info: Info;
   cell: Result;
   open: () => void;
+  marks?: boolean;
 }) {
   if (cell.status === "unavailable")
     return <span title="Needs more CRM fields">—</span>;
-  const base = info.unit === "rate" && !!cell.over;
   return (
     <button onClick={open} title={cell.message || info.label}>
-      {cell.status === "unconfirmed"
-        ? "Unconfirmed"
-        : show(info.unit, cell.value)}
-      {base && (
-        <small>
-          {cell.counted}/{cell.over}
-        </small>
+      <span>
+        {cell.status === "unconfirmed"
+          ? "Unconfirmed"
+          : show(info.unit, cell.value)}
+      </span>
+      {info.unit === "rate" && !!cell.over && (
+        <>
+          <Share of={cell.counted || 0} over={cell.over} marks={!!marks} />
+          {!marks && (
+            <small>
+              {cell.counted}/{cell.over}
+            </small>
+          )}
+        </>
       )}
     </button>
   );
@@ -488,10 +688,15 @@ function Cell({
 function Comparison({ d, open }: { d: Report; open: (x: Drill) => void }) {
   const [by, change] = useState<"rep" | "territory">("rep");
   const rows = by === "rep" ? d.reps : d.territories;
+  const marks = rows.every((r) =>
+    d.columns.every(
+      (c) => c.unit !== "rate" || (r.cells[c.key].over || 0) <= CELL_MARKS,
+    ),
+  );
   return (
-    <section className="perfSection">
-      <div className="between">
-        <h2>Compare</h2>
+    <section>
+      <div className="perfTitle">
+        <h2>{by === "rep" ? "By rep" : "By territory"}</h2>
         <div className="perfSwitch" role="group" aria-label="Compare by">
           {(["rep", "territory"] as const).map((k) => (
             <button key={k} aria-pressed={by === k} onClick={() => change(k)}>
@@ -505,13 +710,17 @@ function Comparison({ d, open }: { d: Report; open: (x: Drill) => void }) {
           <table className="perfTable">
             <thead>
               <tr>
-                <th>{by === "rep" ? "Representative" : "Territory"}</th>
+                <th scope="col">{by === "rep" ? "Rep" : "Territory"}</th>
                 {d.columns.map((c) => (
-                  <th key={c.key} title={c.definition}>
-                    {c.label}
+                  <th
+                    scope="col"
+                    key={c.key}
+                    title={c.label + ". " + c.definition}
+                  >
+                    {columns[c.key] || c.label}
                   </th>
                 ))}
-                {by === "rep" && <th>First signature</th>}
+                {by === "rep" && <th scope="col">First signature</th>}
               </tr>
             </thead>
             <tbody>
@@ -526,12 +735,13 @@ function Comparison({ d, open }: { d: Report; open: (x: Drill) => void }) {
                 const ramp = r.cells.ramp;
                 return (
                   <tr key={r.id}>
-                    <td>{title}</td>
+                    <th scope="row">{title}</th>
                     {d.columns.map((c) => (
                       <td key={c.key}>
                         <Cell
                           info={c}
                           cell={r.cells[c.key]}
+                          marks={marks}
                           open={() => drill(c.key)}
                         />
                       </td>
@@ -576,10 +786,37 @@ function Comparison({ d, open }: { d: Report; open: (x: Drill) => void }) {
     </section>
   );
 }
-function Definitions({ items }: { items: Metric[] }) {
+function PerformanceView({
+  d,
+  open,
+  setup,
+}: {
+  d: Report;
+  open: (x: Drill) => void;
+  setup: () => void;
+}) {
+  const order = Object.keys(steps);
+  const rates = d.funnel
+    .filter((m) => steps[m.key])
+    .sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
+  const rest = d.funnel.filter((m) => !steps[m.key]);
   return (
-    <details className="panel scopeNote perfDefinitions">
+    <>
+      <Tiles items={d.kpis} open={open} setup={setup} />
+      <div className="perfSplit">
+        <Conversion items={rates} open={open} setup={setup} />
+        <Activity items={[...d.period, ...rest]} open={open} setup={setup} />
+      </div>
+      <Comparison d={d} open={open} />
+      <Definitions d={d} items={[...d.kpis, ...d.funnel, ...d.period]} />
+    </>
+  );
+}
+function Definitions({ d, items }: { d: Base; items: Metric[] }) {
+  return (
+    <details className="perfDefinitions">
       <summary>Metric definitions and data coverage</summary>
+      <p>Days follow {d.timezone.replaceAll("_", " ")} time.</p>
       <dl>
         {items.map((m) => (
           <div key={m.key}>
@@ -733,15 +970,159 @@ function Source({ href }: { href: string | null }) {
   ) : null;
 }
 
+const lanes = ["Act now", "Demos coming up", "Going quiet", "Nothing flagged"];
+function lane(r: Deal) {
+  const first = r.flags[0]?.type;
+  if (!first) return 3;
+  if (first === "upcoming_demo") return 1;
+  return first === "missing_owner" || first === "overdue" ? 0 : 2;
+}
+function tone(type: string) {
+  return type === "missing_owner" || type === "overdue"
+    ? "red"
+    : type === "upcoming_demo"
+      ? "blue"
+      : "amber";
+}
+function age(d: Pipeline, r: Deal) {
+  if (!r.stage_since) return null;
+  const days = since(r.stage_since, d.today);
+  const limit = d.thresholds.stage_limits[r.stage] ?? d.thresholds.stage_days;
+  return { days, limit };
+}
+function timeline(d: Pipeline, r: Deal) {
+  const kind = r.last_kind || "activity";
+  const events: [string | null, string][] = [
+    [r.opened, "Opened"],
+    [r.stage_since, "Entered " + r.stage],
+    [r.last_activity, "Last touch, " + kind],
+    [d.today, "Today"],
+    [r.next_due, "Task due"],
+    [r.next_demo, "Demo"],
+  ];
+  const days: { date: string; labels: string[] }[] = [];
+  for (const [date, text] of events) {
+    if (!date) continue;
+    const same = text !== "Today" && days.find((x) => x.date === date);
+    if (same && !same.labels.includes("Today"))
+      same.labels.push(text.replace(/^./, (c) => c.toLowerCase()));
+    else days.push({ date, labels: [text] });
+  }
+  return days.sort((a, b) => a.date.localeCompare(b.date));
+}
+function DealDetail({
+  d,
+  r,
+  position,
+  alone,
+  move,
+  settings,
+}: {
+  d: Pipeline;
+  r: Deal;
+  position: string;
+  alone: boolean;
+  move: (by: number) => void;
+  settings: () => void;
+}) {
+  const owned = d.rules.some(
+    (x) => x.key === "missing_owner" && x.status === "ok",
+  );
+  return (
+    <div className="perfDeal">
+      <div className="perfTitle">
+        <small aria-live="polite">{position}</small>
+        <div className="rowline">
+          <button className="outline" disabled={alone} onClick={() => move(-1)}>
+            Previous
+          </button>
+          <button className="outline" disabled={alone} onClick={() => move(1)}>
+            Next
+          </button>
+        </div>
+      </div>
+      <div>
+        <h2>{r.name}</h2>
+        <p>
+          {[r.branch, r.territory, r.channel].filter(Boolean).join(" · ") ||
+            "No location recorded"}
+          <br />
+          {r.owner
+            ? "Owned by " + r.owner
+            : owned
+              ? "No owner"
+              : "Owner not available"}
+        </p>
+      </div>
+      <div className="perfAction">
+        <small>Suggested next action</small>
+        <b>{r.flags[0]?.action || "Nothing needed right now."}</b>
+        {r.link ? (
+          <a
+            className="primary"
+            href={r.link}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Open in CRM
+            <ExternalLink />
+          </a>
+        ) : (
+          <button className="outline" onClick={settings}>
+            Add CRM record links
+          </button>
+        )}
+      </div>
+      <div>
+        <h3>Why it is here</h3>
+        <ul>
+          {r.flags.map((f) => (
+            <li key={f.type}>
+              <i className={"perfDot " + tone(f.type)} />
+              {f.reason}
+            </li>
+          ))}
+          {!r.flags.length && <li>No exceptions found</li>}
+        </ul>
+      </div>
+      <div>
+        <h3>Timeline</h3>
+        <ol>
+          {timeline(d, r).map((x) => (
+            <li
+              key={x.date + x.labels[0]}
+              aria-current={x.labels[0] === "Today" ? "date" : undefined}
+            >
+              <time dateTime={x.date}>
+                {day(x.date, x.date.slice(0, 4) !== d.today.slice(0, 4))}
+              </time>
+              <span>{x.labels.join(", ")}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </div>
+  );
+}
 function PipelineView({
   d,
   focus,
   update,
+  heading,
+  settings,
 }: {
   d: Pipeline;
   focus: string;
   update: SetQuery;
+  heading: (title: string, sub: string, extra?: ReactNode) => ReactNode;
+  settings: () => void;
 }) {
+  const [by, group] = useState<"urgency" | "rep">("urgency");
+  const [picked, pick] = useState("");
+  const [sheet, expand] = useState(false);
+  const ready = (key: string) =>
+    d.rules.some((r) => r.key === key && r.status === "ok");
+  const lead = (r: Deal) => r.flags.find((f) => f.type === focus) || r.flags[0];
   const rows = d.items.filter((r) =>
     focus === "all"
       ? true
@@ -749,144 +1130,275 @@ function PipelineView({
         ? r.flags.some((f) => f.type === focus)
         : r.flags.length,
   );
+  const unowned = ready("missing_owner") ? "No owner" : "Owner not available";
+  const names =
+    by === "urgency"
+      ? lanes
+      : [
+          unowned,
+          ...[...new Set(rows.flatMap((r) => r.owner || []))].sort((a, b) =>
+            a.localeCompare(b),
+          ),
+        ];
+  const groups = names
+    .map((name, i) => ({
+      name,
+      rows: rows.filter((r) =>
+        by === "urgency" ? lane(r) === i : (r.owner || unowned) === name,
+      ),
+    }))
+    .filter((g) => g.rows.length);
+  // The side panel walks deals in the order the groups show them.
+  const flat = groups.flatMap((g) => g.rows);
+  const at = Math.max(
+    0,
+    flat.findIndex((r) => r.id === picked),
+  );
+  const current = flat[at];
   const flagged = d.items.filter((r) => r.flags.length).length;
+  const urgent = d.items.filter((r) => lane(r) === 0).length;
   const rule = d.rules.find((r) => r.key === focus);
   const off = d.rules.filter((r) => r.status !== "ok");
   const unknown = d.rules.filter((r) => r.unknown);
-  const chip = (key: string, label: string, count: number | string) => (
+  const calm = ["missing_owner", "overdue"].every(
+    (k) => ready(k) && !unknown.some((r) => r.key === k),
+  );
+  const activities = d.setup.resources.some(
+    (x) => x.key === "activities" && x.populated,
+  );
+  const chip = (key: string, label: string, n: number | string) => (
     <button
       key={key}
       aria-pressed={focus === key}
       onClick={() => update({ focus: key })}
     >
       {label}
-      <b>{count}</b>
+      <span>{n}</span>
     </button>
   );
+  const choose = (id: string) => {
+    pick(id);
+    // Too narrow for a side panel, so show the same detail in a drawer.
+    if (window.matchMedia("(max-width: 1180px)").matches) expand(true);
+  };
+  const detail = current && (
+    <DealDetail
+      d={d}
+      r={current}
+      position={at + 1 + " of " + flat.length}
+      alone={flat.length < 2}
+      move={(n) => pick(flat[(at + n + flat.length) % flat.length].id)}
+      settings={() => {
+        expand(false);
+        settings();
+      }}
+    />
+  );
   return (
-    <>
-      <div className="perfChips" role="group" aria-label="Exception type">
-        {chip("", "Needs review", flagged)}
-        {d.rules
-          .filter((r) => r.status === "ok")
-          .map((r) => chip(r.key, r.label, r.value as number))}
-        {chip("all", "All open", d.items.length)}
-      </div>
-      <p className="perfNote">
-        {rule?.definition ||
-          "Open opportunities as of " +
+    <div className={"perfReview" + (current ? "" : " alone")}>
+      <div className="perfBody">
+        {heading(
+          urgent
+            ? count(urgent, "deal") +
+                (urgent === 1 ? " needs" : " need") +
+                " action now"
+            : calm
+              ? "Nothing needs action now"
+              : "Pipeline review",
+          plural(d.items.length, "open deal") +
+            " as of " +
             day(d.today, true) +
-            ". The date range does not apply here."}
-      </p>
-      {rows.length ? (
-        <div className="tablewrap">
-          <table className="perfTable perfDeals">
-            <thead>
-              <tr>
-                <th>Practice</th>
-                <th>Why it is here</th>
-                <th>Suggested next action</th>
-                <th>Owner</th>
-                <th>Last activity</th>
-                <th>Dates</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => {
-                const flags = focus
-                  ? [...r.flags].sort(
-                      (a, b) => +(b.type === focus) - +(a.type === focus),
-                    )
-                  : r.flags;
-                return (
-                  <tr key={r.id}>
-                    <td>
-                      <b>{r.name}</b>
-                      <small>
-                        {[r.branch, r.territory, r.channel]
-                          .filter(Boolean)
-                          .join(" · ") || "No location recorded"}
-                      </small>
-                      <Source href={r.link} />
-                    </td>
-                    <td>
-                      {flags.map((f) => (
-                        <span className={"perfFlag " + f.type} key={f.type}>
-                          {f.reason}
-                        </span>
-                      ))}
-                      {!flags.length && <small>No exceptions found</small>}
-                    </td>
-                    <td>{flags[0]?.action || "—"}</td>
-                    <td>{r.owner || <em>No owner</em>}</td>
-                    <td>
-                      {r.last_activity ? (
-                        <>
-                          {day(r.last_activity)}
-                          <small className="cap">{r.last_kind}</small>
-                        </>
-                      ) : (
-                        <small>
-                          {d.setup.resources.some(
-                            (x) => x.key === "activities" && x.populated,
-                          )
-                            ? "None recorded"
-                            : "Not available"}
-                        </small>
-                      )}
-                    </td>
-                    <td className="perfDates">
-                      <small>
-                        {r.stage}
-                        {r.stage_since && " since " + day(r.stage_since)}
-                      </small>
-                      {r.next_due && <small>Task due {day(r.next_due)}</small>}
-                      {r.next_demo && <small>Demo {day(r.next_demo)}</small>}
-                      {r.opened && <small>Opened {day(r.opened)}</small>}
-                    </td>
+            ".",
+          !!rows.length && (
+            <button
+              className="outline"
+              onClick={() => group(by === "urgency" ? "rep" : "urgency")}
+            >
+              Group by {by === "urgency" ? "rep" : "urgency"}
+            </button>
+          ),
+        )}
+        <div className="perfChips" role="group" aria-label="Exception type">
+          {chip("", "Needs review", flagged)}
+          {d.rules
+            .filter((r) => r.status === "ok")
+            .map((r) =>
+              chip(r.key, checks[r.key] || r.label, r.value as number),
+            )}
+          {(flagged < d.items.length || focus === "all") &&
+            chip("all", "All open", d.items.length)}
+        </div>
+        {rule && <p className="perfNote">{rule.definition}</p>}
+        {!!(off.length || unknown.length || d.setup.unclassified) && (
+          <div className="perfWarn">
+            {!!off.length && (
+              <p>
+                Not checked: {off.map((r) => r.label.toLowerCase()).join(", ")}.
+                These need more CRM data, so an empty list does not clear them.
+              </p>
+            )}
+            {unknown.map((r) => (
+              <p key={r.key}>
+                {r.label}: {plural(r.unknown, "deal")} could not be fully
+                checked because dates are missing.
+              </p>
+            ))}
+            {!!d.setup.unclassified && (
+              <p>
+                Deals with an unmapped stage: {d.setup.unclassified}. Map the
+                stage in CRM settings to include them.
+              </p>
+            )}
+          </div>
+        )}
+        {rows.length ? (
+          <div className="tablewrap perfDeals">
+            {groups.map((g) => (
+              <table className="perfTable" key={g.name}>
+                <thead>
+                  <tr>
+                    <th scope="col">
+                      <b>{g.name}</b> <span>{g.rows.length}</span>
+                    </th>
+                    <th scope="col">Main reason</th>
+                    <th scope="col">Time in stage</th>
+                    <th scope="col">Last touch</th>
+                    <th scope="col">Owner</th>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <Empty
-          message={
-            !d.rules.some((r) => r.status === "ok")
-              ? "Pipeline checks need opportunity stages from the CRM. Open Data setup to see what is missing."
-              : !d.items.length
-                ? "No open opportunities match these filters."
-                : off.length
-                  ? "Nothing was found by the checks that could run."
-                  : "Nothing needs review under these filters."
-          }
-        />
+                </thead>
+                <tbody>
+                  {g.rows.map((r) => {
+                    const first = lead(r);
+                    const stay = age(d, r);
+                    const idle =
+                      r.last_activity && since(r.last_activity, d.today);
+                    return (
+                      <tr
+                        key={r.id}
+                        className={r === current ? "on" : ""}
+                        onClick={() => choose(r.id)}
+                      >
+                        <th scope="row">
+                          <button aria-pressed={r === current}>
+                            {r.name}
+                            <small>
+                              {[r.branch, r.territory]
+                                .filter(Boolean)
+                                .join(" · ") || "No location"}
+                            </small>
+                          </button>
+                        </th>
+                        <td>
+                          {first ? (
+                            <span className="perfReason">
+                              <i className={"perfDot " + tone(first.type)} />
+                              <span title={first.reason}>{first.reason}</span>
+                              {r.flags.length > 1 && (
+                                <small
+                                  title={r.flags.length - 1 + " more reasons"}
+                                >
+                                  +{r.flags.length - 1}
+                                </small>
+                              )}
+                            </span>
+                          ) : (
+                            <small>No exceptions found</small>
+                          )}
+                        </td>
+                        <td>
+                          {r.stage}
+                          {stay ? (
+                            <>
+                              , {stay.days}d
+                              <span
+                                className={
+                                  "perfStay" +
+                                  (stay.days > stay.limit ? " over" : "")
+                                }
+                                title={"Limit " + plural(stay.limit, "day")}
+                              >
+                                <i
+                                  style={{
+                                    width:
+                                      Math.min(
+                                        100,
+                                        (50 * stay.days) / stay.limit,
+                                      ) + "%",
+                                  }}
+                                />
+                              </span>
+                            </>
+                          ) : (
+                            <small>Time not available</small>
+                          )}
+                        </td>
+                        <td
+                          className={
+                            r.flags.some((f) => f.type === "inactive")
+                              ? "late"
+                              : ""
+                          }
+                        >
+                          {idle === null ? (
+                            <small>
+                              {activities ? "None recorded" : "Not available"}
+                            </small>
+                          ) : idle ? (
+                            idle + "d ago"
+                          ) : (
+                            "Today"
+                          )}
+                        </td>
+                        <td>
+                          {r.owner ||
+                            (ready("missing_owner") ? (
+                              <span className="perfNone">No owner</span>
+                            ) : (
+                              <small>Not available</small>
+                            ))}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            ))}
+          </div>
+        ) : (
+          <Empty
+            message={
+              !d.rules.some((r) => r.status === "ok")
+                ? "Pipeline checks need opportunity stages from the CRM. Open Data setup to see what is missing."
+                : !d.items.length
+                  ? "No open deals match these filters."
+                  : off.length
+                    ? "Nothing was found by the checks that could run."
+                    : "Nothing needs review under these filters."
+            }
+          />
+        )}
+        {rows.some((r) => r.stage_since) && (
+          <p className="perfNote">
+            The tick on each bar marks the stage limit,{" "}
+            {plural(d.thresholds.stage_days, "day")}
+            {Object.keys(d.thresholds.stage_limits).length
+              ? " unless a stage has its own."
+              : "."}
+          </p>
+        )}
+        <Definitions d={d} items={d.rules} />
+      </div>
+      {detail && (
+        <section className="perfSide" aria-label="Selected deal">
+          {detail}
+        </section>
       )}
-      {!!(off.length || unknown.length || d.setup.unclassified) && (
-        <div className="perfWarn">
-          {!!off.length && (
-            <p>
-              Not checked: {off.map((r) => r.label.toLowerCase()).join(", ")}.
-              These need more CRM data, so an empty list does not clear them.
-            </p>
-          )}
-          {unknown.map((r) => (
-            <p key={r.key}>
-              {r.label}: {plural(r.unknown, "opportunity").replace("ys", "ies")}{" "}
-              could not be fully checked because dates are missing.
-            </p>
-          ))}
-          {!!d.setup.unclassified && (
-            <p>
-              Opportunities with an unmapped stage: {d.setup.unclassified}. Map
-              the stage in CRM settings to include them.
-            </p>
-          )}
-        </div>
+      {detail && sheet && (
+        <Dialog drawer title="Selected deal" close={() => expand(false)}>
+          <div className="detail">{detail}</div>
+        </Dialog>
       )}
-      <Definitions items={d.rules} />
-    </>
+    </div>
   );
 }
 function PartnersView({
@@ -906,30 +1418,34 @@ function PartnersView({
   return (
     <>
       <Tiles items={d.totals} open={open} setup={setup} />
-      <section className="perfSection">
-        <h2>Partners</h2>
+      <section>
+        <h2>By partner</h2>
         {d.items.length ? (
           <div className="tablewrap">
             <table className="perfTable">
               <thead>
                 <tr>
-                  <th>Partner</th>
-                  <th>Status</th>
+                  <th scope="col">Partner</th>
+                  <th scope="col">Status</th>
                   {d.columns.map((c) => (
-                    <th key={c.key} title={c.definition}>
-                      {c.label}
+                    <th
+                      scope="col"
+                      key={c.key}
+                      title={c.label + ". " + c.definition}
+                    >
+                      {columns[c.key] || c.label}
                     </th>
                   ))}
-                  <th>Last introduction</th>
+                  <th scope="col">Last introduction</th>
                 </tr>
               </thead>
               <tbody>
                 {d.items.map((r) => (
                   <tr key={r.id}>
-                    <td>
+                    <th scope="row">
                       {r.name}
                       <Source href={r.link} />
-                    </td>
+                    </th>
                     <td>
                       <span className={"perfStatus " + r.status}>
                         {words[r.status]}
@@ -965,7 +1481,7 @@ function PartnersView({
           first to introduce it. Ties are credited to neither.
         </p>
       </section>
-      <Definitions items={d.totals} />
+      <Definitions d={d} items={d.totals} />
     </>
   );
 }
@@ -1187,180 +1703,179 @@ export default function Performance({
       </select>
     </label>
   );
-  return (
-    <div className="explorer scroll founder perf">
-      <div className="founderBody">
-        <div className="between founderHeading">
-          <div>
-            <h1>Commercial performance</h1>
-            <p className="planScope">
-              {d?.state === "ready" ? (
-                <>
-                  Synced {new Date(d.last_sync!).toLocaleString()}
-                  <span>·</span>Days in {d.timezone.replace("_", " ")} time
-                </>
-              ) : (
-                "Sales results and weekly pipeline review"
-              )}
-            </p>
-          </div>
+  const dates = d && day(d.start) + " to " + day(d.end);
+  const heading = (title: string, sub: ReactNode, extra?: ReactNode) => (
+    <div className="perfHeading">
+      <div>
+        <h1>{title}</h1>
+        <p>
+          {sub}
           {d?.state === "ready" && (
-            <div className="rowline">
-              {!!waiting && (
-                <button className="outline" onClick={setup}>
-                  <CircleDashed />
-                  Data setup · {waiting} to unlock
-                </button>
-              )}
-              <button className="outline" onClick={() => popup("settings")}>
-                <SlidersHorizontal />
-                Review settings
+            <>
+              {" "}
+              Synced{" "}
+              {new Date(d.last_sync!).toLocaleString("en-US", {
+                month: "short",
+                day: "numeric",
+                hour: "numeric",
+                minute: "2-digit",
+              })}
+              .
+            </>
+          )}
+        </p>
+      </div>
+      {d?.state === "ready" && (
+        <div className="rowline">
+          {extra}
+          {!!waiting && (
+            <button className="outline" onClick={setup}>
+              Data setup, {waiting} to unlock
+            </button>
+          )}
+          <button className="outline" onClick={() => popup("settings")}>
+            Review settings
+          </button>
+        </div>
+      )}
+    </div>
+  );
+  function headline() {
+    if (view === "partners") {
+      const m = (d as Partners).totals.find((x) => x.key === "active_partners");
+      return m?.status === "ok"
+        ? count(m.value as number, "partner") +
+            " brought in business in " +
+            span(m).split(",")[0]
+        : "Channel partners";
+    }
+    const m = (d as Report).period.find((x) => x.key === "signed");
+    return m?.status === "ok"
+      ? count(m.value as number, "practice") +
+          " signed " +
+          (spoken[q.period || "quarter"] || "from " + dates)
+      : "Commercial performance";
+  }
+  const body = view === "partners" ? "totals" : "kpis";
+  return (
+    <div className="explorer scroll perf">
+      {d?.state === "ready" && (
+        <div className="perfBar">
+          <div className="perfTabs" role="group" aria-label="View">
+            {Object.entries(views).map(([k, v]) => (
+              <button
+                key={k}
+                aria-pressed={view === k}
+                onClick={() =>
+                  update({ tab: k === "performance" ? "" : k, focus: "" })
+                }
+              >
+                {v}
               </button>
-            </div>
+            ))}
+          </div>
+          <div className="perfFilters">
+            {view !== "pipeline" && (
+              <label>
+                <span>Dates</span>
+                <select
+                  aria-label="Date range"
+                  value={q.period || "quarter"}
+                  onChange={(e) =>
+                    update({
+                      period:
+                        e.target.value === "quarter" ? "" : e.target.value,
+                      start: e.target.value === "custom" ? d.start : "",
+                      end: e.target.value === "custom" ? d.end : "",
+                    })
+                  }
+                >
+                  {Object.entries(periods).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {view !== "pipeline" &&
+              q.period === "custom" &&
+              ["start", "end"].map((k) => (
+                <input
+                  key={k}
+                  type="date"
+                  aria-label={k === "start" ? "Start date" : "End date"}
+                  max={d.today}
+                  value={q[k] || ""}
+                  onChange={(e) => update({ [k]: e.target.value }, true)}
+                />
+              ))}
+            {pick(
+              "rep",
+              "Rep",
+              d.options.rep.map((r) => [r.id, r.name]),
+            )}
+            {pick(
+              "territory",
+              "Territory",
+              d.options.territory.map((v) => [v, v]),
+            )}
+            {pick(
+              "channel",
+              "Channel",
+              d.options.channel.map((v) => [v, v]),
+            )}
+            {filtered && (
+              <button
+                className="textLink"
+                onClick={() => update({ rep: "", territory: "", channel: "" })}
+              >
+                <X />
+                Clear
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+      {d?.state === "ready" && (d.last_failed || !d.connected) && (
+        <p className="perfWarn perfStale">
+          {d.last_failed
+            ? "The latest sync did not finish. "
+            : "The CRM is disconnected. "}
+          These figures come from the last completed sync.{" "}
+          <button className="textLink" onClick={connect}>
+            Open CRM connection
+            <ChevronRight />
+          </button>
+        </p>
+      )}
+      {d?.state === "ready" && view === "pipeline" && "rules" in d ? (
+        <PipelineView
+          d={d as Pipeline}
+          focus={q.focus || ""}
+          update={update}
+          heading={heading}
+          settings={() => popup("settings")}
+        />
+      ) : (
+        <div className="perfBody">
+          {d?.state === "ready" && body in d
+            ? heading(headline(), dates + ", unless a figure says otherwise.")
+            : heading(
+                "Commercial performance",
+                "Sales results and weekly pipeline review",
+              )}
+          <ErrorLine error={result.error} />
+          {result.isLoading && <Empty message="Loading performance…" />}
+          {d && d.state !== "ready" && <Welcome d={d} connect={connect} />}
+          {d?.state === "ready" && "kpis" in d && (
+            <PerformanceView d={d as Report} open={open} setup={setup} />
+          )}
+          {d?.state === "ready" && "totals" in d && (
+            <PartnersView d={d as Partners} open={open} setup={setup} />
           )}
         </div>
-        <ErrorLine error={result.error} />
-        {result.isLoading && <Empty message="Loading performance…" />}
-        {d && d.state !== "ready" && <Welcome d={d} connect={connect} />}
-        {d?.state === "ready" && (
-          <>
-            <div className="perfBar">
-              <div className="perfTabs" role="group" aria-label="View">
-                {Object.entries(views).map(([k, v]) => (
-                  <button
-                    key={k}
-                    aria-pressed={view === k}
-                    onClick={() =>
-                      update({ tab: k === "performance" ? "" : k, focus: "" })
-                    }
-                  >
-                    {v}
-                  </button>
-                ))}
-              </div>
-              <div className="perfFilters">
-                {view !== "pipeline" && (
-                  <label>
-                    <span>Dates</span>
-                    <select
-                      aria-label="Date range"
-                      value={q.period || "quarter"}
-                      onChange={(e) =>
-                        update({
-                          period:
-                            e.target.value === "quarter" ? "" : e.target.value,
-                          start: e.target.value === "custom" ? d.start : "",
-                          end: e.target.value === "custom" ? d.end : "",
-                        })
-                      }
-                    >
-                      {Object.entries(periods).map(([k, v]) => (
-                        <option key={k} value={k}>
-                          {v}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-                {view !== "pipeline" &&
-                  q.period === "custom" &&
-                  ["start", "end"].map((k) => (
-                    <input
-                      key={k}
-                      type="date"
-                      aria-label={k === "start" ? "Start date" : "End date"}
-                      max={d.today}
-                      value={q[k] || ""}
-                      onChange={(e) => update({ [k]: e.target.value }, true)}
-                    />
-                  ))}
-                {pick(
-                  "rep",
-                  "Rep",
-                  d.options.rep.map((r) => [r.id, r.name]),
-                )}
-                {pick(
-                  "territory",
-                  "Territory",
-                  d.options.territory.map((v) => [v, v]),
-                )}
-                {pick(
-                  "channel",
-                  "Channel",
-                  d.options.channel.map((v) => [v, v]),
-                )}
-                {filtered && (
-                  <button
-                    className="textLink"
-                    onClick={() =>
-                      update({ rep: "", territory: "", channel: "" })
-                    }
-                  >
-                    <X />
-                    Clear
-                  </button>
-                )}
-              </div>
-            </div>
-            {(d.last_failed || !d.connected) && (
-              <p className="perfWarn">
-                {d.last_failed
-                  ? "The latest sync did not finish. "
-                  : "The CRM is disconnected. "}
-                These figures come from the last completed sync.{" "}
-                <button className="textLink" onClick={connect}>
-                  Open CRM connection
-                  <ChevronRight />
-                </button>
-              </p>
-            )}
-            {view === "performance" && "kpis" in d && (
-              <>
-                <Tiles
-                  lead
-                  items={(d as Report).kpis}
-                  open={open}
-                  setup={setup}
-                />
-                <section className="perfSection">
-                  <h2>Conversion</h2>
-                  <Tiles
-                    items={(d as Report).funnel}
-                    open={open}
-                    setup={setup}
-                  />
-                </section>
-                <section className="perfSection">
-                  <h2>Activity in this period</h2>
-                  <Tiles
-                    items={(d as Report).period}
-                    open={open}
-                    setup={setup}
-                  />
-                </section>
-                <Comparison d={d as Report} open={open} />
-                <Definitions
-                  items={[
-                    ...(d as Report).kpis,
-                    ...(d as Report).funnel,
-                    ...(d as Report).period,
-                  ]}
-                />
-              </>
-            )}
-            {view === "pipeline" && "rules" in d && (
-              <PipelineView
-                d={d as Pipeline}
-                focus={q.focus || ""}
-                update={update}
-              />
-            )}
-            {view === "partners" && "totals" in d && (
-              <PartnersView d={d as Partners} open={open} setup={setup} />
-            )}
-          </>
-        )}
-      </div>
+      )}
       {drill && (
         <Records drill={drill} params={params} close={() => open(null)} />
       )}
