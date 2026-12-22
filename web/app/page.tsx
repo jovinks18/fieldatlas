@@ -60,6 +60,7 @@ import {
   nice,
   Status,
   labels,
+  specialties,
   statuses,
   Dialog,
   ErrorLine,
@@ -78,7 +79,8 @@ import { MarketSelector, Explorer, Market, home, remember } from "./Markets";
 import { Overview, ExpansionPlanner } from "./Founder";
 import { AccountDetail } from "./Detail";
 import type { ResearchSelection } from "./Research";
-import { addDay } from "./daySelection";
+import { addDay, fillDay } from "./daySelection";
+import { AgentPanel, useAgent } from "./Agent";
 const Day = dynamic(() => import("./Day"), { ssr: false });
 const Integrations = dynamic(() => import("./Integrations"));
 const Crm = dynamic(() => import("./Crm"));
@@ -381,6 +383,7 @@ function Workspace() {
     // These screens carry their own heading; market search sits in the sidebar.
     simpleHeader = founder || explorer || page === "research",
     territory = page === "territory",
+    finding = territory && q.agent === "1",
     sales = territory || page === "accounts",
     salesView =
       q.sales === "all" || (!q.sales && q.sort) ? "all" : "recommended",
@@ -509,9 +512,15 @@ function Workspace() {
   });
   const rows = query.data?.items,
     total = query.data?.total || 0;
+  const agent = useAgent(q.market || home, loaded && finding);
+  // While the agent is open, the map shows its picks instead of the full list.
+  const picked = finding ? agent.data?.last?.result?.picks : undefined;
   const mapped = useMemo(
-    () => rows?.filter((s) => s.status === "MATCHED") || [],
-    [rows],
+    () =>
+      (picked ? picked.map((p) => p.site) : rows)?.filter(
+        (s) => s.status === "MATCHED",
+      ) || [],
+    [rows, picked],
   );
   const counts = useQuery({
     queryKey: ["counts", q.specialty, q.market],
@@ -535,7 +544,7 @@ function Workspace() {
     onSuccess: async (d) => {
       await client.invalidateQueries();
       notify(d.mapped + " of " + d.requested + " selected locations mapped.");
-      pick(new Set());
+      if (!finding) pick(new Set());
     },
     onError: (e) => notify(e.message),
   });
@@ -672,7 +681,10 @@ function Workspace() {
       specialty:
         p === "strategy" && q.specialty === "all"
           ? "orthopedic"
-          : q.specialty || "orthopedic",
+          : // A saved list opens with everything in it.
+            lid
+            ? "all"
+            : q.specialty || "orthopedic",
       list_id: lid,
     });
   }
@@ -976,341 +988,405 @@ function Workspace() {
             }
           >
             <div className={sales ? "results salesResults" : "results"}>
-              {sales && (
-                <SalesViews
-                  counts={query.data?.readiness_counts}
-                  update={update}
-                  q={q}
+              {finding ? (
+                <AgentPanel
+                  key={q.market || home}
+                  market={q.market || home}
+                  place={agent.data?.place || "this market"}
+                  data={agent.data}
+                  selected={selected}
+                  pick={pick}
+                  hover={hover}
+                  highlight={highlight}
+                  active={active}
+                  focus={focus}
+                  open={open}
+                  close={() => {
+                    update({ agent: "" });
+                    pick(new Set());
+                  }}
+                  openList={(id) => navigate("lists", id)}
+                  addToDay={(sites) => {
+                    const added = fillDay(sites);
+                    notify(
+                      added
+                        ? added + " added. My Day holds 11 stops."
+                        : "These are already in My Day, or it is full.",
+                    );
+                    if (added) navigate("day");
+                  }}
+                  locate={(ids) => locate.mutate(ids)}
+                  locating={locate.isPending}
+                  notify={notify}
                 />
-              )}
-              {verification && (
-                <label className="mobilequeue">
-                  Queue
-                  <select
-                    aria-label="Verification queue"
-                    value={level}
-                    onChange={(e) => update({ readiness: e.target.value })}
-                  >
-                    {Object.entries(statuses).map(([v, label]) => (
-                      <option key={v} value={v}>
-                        {v === "HOLD" ? "Conflicting evidence" : label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              {verification && (
-                <div className="tabs tiles">
-                  {Object.entries(statuses).map(([k, label]) => (
-                    <button
-                      key={k}
-                      aria-pressed={level === k}
-                      onClick={() => update({ readiness: k })}
-                    >
-                      <span className={"status " + k}>
-                        <i />
-                        {k === "HOLD" ? "Conflicting evidence" : label}
-                      </span>
-                      <b>{(counts.data?.[k] ?? 0).toLocaleString()}</b>
-                    </button>
-                  ))}
-                </div>
-              )}
-              {list && (
-                <div className="listtitle">
-                  <h2>{current?.name}</h2>
-                  <button className="outline" onClick={() => show("rename")}>
-                    <Pencil />
-                    Rename
-                  </button>
-                  <button className="outline" onClick={() => show("delete")}>
-                    <Trash2 />
-                    Delete
-                  </button>
-                  <button
-                    className="primary"
-                    onClick={() =>
-                      investigate({
-                        ids: [],
-                        specialty: "all",
-                        list: q.list_id,
-                      })
-                    }
-                  >
-                    Research list
-                  </button>
-                </div>
-              )}
-              {(territory || query.isLoading) && (
-                <div className="toolbar">
-                  {title}
-                  {territory && (
-                    <button
-                      className="mobileToggle outline"
-                      disabled={fallback}
-                      onClick={() => switchMap(!mobileMap)}
-                    >
-                      {mobileMap ? "List" : "Map"}
-                    </button>
+              ) : (
+                <>
+                  {sales && (
+                    <SalesViews
+                      counts={query.data?.readiness_counts}
+                      update={update}
+                      q={q}
+                    />
                   )}
-                  {filterButton}
-                  {territory && (
-                    <label className="sort">
-                      <ArrowDownWideNarrow />
+                  {verification && (
+                    <label className="mobilequeue">
+                      Queue
                       <select
-                        aria-label="Sort territory"
-                        value={recommended ? "recommended" : q.sort || "fit"}
-                        onChange={(e) =>
-                          update({
-                            sales:
-                              e.target.value === "recommended"
-                                ? "recommended"
-                                : "all",
-                            sort:
-                              e.target.value === "recommended"
-                                ? ""
-                                : e.target.value,
-                            direction:
-                              e.target.value === "name" ? "asc" : "desc",
-                          })
-                        }
+                        aria-label="Verification queue"
+                        value={level}
+                        onChange={(e) => update({ readiness: e.target.value })}
                       >
-                        <option value="recommended">Priority</option>
-                        <option value="fit">Fit</option>
-                        <option value="name">Name</option>
-                        <option value="confidence">Confidence</option>
-                        <option value="observed">Clinicians</option>
+                        {Object.entries(statuses).map(([v, label]) => (
+                          <option key={v} value={v}>
+                            {v === "HOLD" ? "Conflicting evidence" : label}
+                          </option>
+                        ))}
                       </select>
                     </label>
                   )}
-                </div>
-              )}
-              {selected.size > 0 && (
-                <div className="bulk">
-                  <b>{selected.size} selected</b>
-                  {!verification && (
-                    <button
-                      className="outline"
-                      onClick={() => {
-                        if (
-                          !addDay([...selected], q.specialty || "orthopedic")
-                        ) {
-                          notify(
-                            "My Day holds 11 stops. Remove stops or select fewer locations.",
-                          );
-                          return;
-                        }
-                        navigate("day");
-                      }}
-                    >
-                      <CalendarDays />
-                      Add to My Day
-                    </button>
-                  )}
-                  <button
-                    className="outline"
-                    onClick={() =>
-                      investigate({
-                        ids: [...selected],
-                        specialty: q.specialty || "orthopedic",
-                      })
-                    }
-                  >
-                    Research accounts
-                  </button>
-                  {territory && (
-                    <button
-                      className="outline"
-                      disabled={selected.size > 100 || locate.isPending}
-                      title="Send up to 100 selected public business streets to the US Census Geocoder"
-                      onClick={() => {
-                        if (
-                          confirm(
-                            "Look up " +
-                              selected.size +
-                              " selected public business addresses with the US Census Geocoder? Cached addresses will be reused.",
-                          )
-                        )
-                          locate.mutate([...selected]);
-                      }}
-                    >
-                      {locate.isPending ? "Mapping…" : "Geocode selected"}
-                    </button>
-                  )}
-                  {saveButton}
-                  <button
-                    title="Clear selection"
-                    aria-label="Clear selection"
-                    onClick={() => pick(new Set())}
-                  >
-                    <X />
-                  </button>
-                </div>
-              )}
-              <ErrorLine error={query.error || remove.error} />
-              {query.isLoading ? (
-                <Empty message="Loading locations…" />
-              ) : territory ? (
-                <>
-                  <div className="sublabel">
-                    <label>
-                      <input
-                        aria-label="Select results"
-                        type="checkbox"
-                        checked={
-                          !!rows?.length &&
-                          rows.every((r) => selected.has(r.id))
-                        }
-                        onChange={all}
-                      />
-                      {q.scope === "all"
-                        ? "All candidates"
-                        : "Eligible locations"}
-                    </label>
-                    <button
-                      onClick={() =>
-                        update({ mapped: q.mapped ? "" : "false" })
-                      }
-                    >
-                      {q.mapped
-                        ? "Show both"
-                        : total - mapped.length + " unmapped"}
-                    </button>
-                  </div>
-                  {failed && (
-                    <p className="error">
-                      Basemap unavailable. Showing list only.{" "}
-                      <button onClick={() => fail(false)}>Retry map</button>
-                    </p>
-                  )}
-                  {!mapped.length && !!rows?.length && (
-                    <div className="perfWarn">
-                      <MapPin />
-                      <p>
-                        No mapped locations in these results. Select up to 100
-                        to geocode.
-                      </p>
+                  {verification && (
+                    <div className="tabs tiles">
+                      {Object.entries(statuses).map(([k, label]) => (
+                        <button
+                          key={k}
+                          aria-pressed={level === k}
+                          onClick={() => update({ readiness: k })}
+                        >
+                          <span className={"status " + k}>
+                            <i />
+                            {k === "HOLD" ? "Conflicting evidence" : label}
+                          </span>
+                          <b>{(counts.data?.[k] ?? 0).toLocaleString()}</b>
+                        </button>
+                      ))}
                     </div>
                   )}
-                  <div className="cards scroll" ref={panel}>
-                    {rows?.map((r, i) => (
-                      <Fragment key={r.id}>
-                        {recommended &&
-                          rows[i - 1]?.readiness !== r.readiness && (
-                            <ReadinessGroup
-                              state={r.readiness}
-                              count={query.data?.readiness_counts[r.readiness]}
-                            />
-                          )}
-                        <div
-                          data-id={r.id}
-                          className={
-                            "card " +
-                            (r.id === active || selected.has(r.id)
-                              ? "chosen "
-                              : "") +
-                            (hover === r.id ? "hover" : "")
-                          }
-                          onMouseEnter={() => highlight(r.id)}
-                          onMouseLeave={() => highlight("")}
+                  {list && (
+                    <div className="listtitle">
+                      <h2>{current?.name}</h2>
+                      <button
+                        className="outline"
+                        onClick={() => show("rename")}
+                      >
+                        <Pencil />
+                        Rename
+                      </button>
+                      <button
+                        className="outline"
+                        onClick={() => show("delete")}
+                      >
+                        <Trash2 />
+                        Delete
+                      </button>
+                      <button
+                        className="primary"
+                        onClick={() =>
+                          investigate({
+                            ids: [],
+                            specialty: "all",
+                            list: q.list_id,
+                          })
+                        }
+                      >
+                        Research list
+                      </button>
+                    </div>
+                  )}
+                  {(territory || query.isLoading) && (
+                    <div className="toolbar">
+                      {title}
+                      {territory && (
+                        <button
+                          className="primary"
+                          onClick={() => {
+                            update({ agent: "1" });
+                            pick(new Set());
+                          }}
                         >
-                          <input
-                            type="checkbox"
-                            aria-label={"Select " + nice(r.name)}
-                            checked={selected.has(r.id)}
-                            onChange={() => toggle(r.id)}
-                          />
-                          <button
-                            className="cardtext"
-                            onClick={() => {
-                              focus(r.id);
-                              open(r);
-                            }}
+                          <SearchCheck />
+                          Find practices
+                        </button>
+                      )}
+                      {territory && (
+                        <button
+                          className="mobileToggle outline"
+                          disabled={fallback}
+                          onClick={() => switchMap(!mobileMap)}
+                        >
+                          {mobileMap ? "List" : "Map"}
+                        </button>
+                      )}
+                      {filterButton}
+                      {territory && (
+                        <label className="sort">
+                          <ArrowDownWideNarrow />
+                          <select
+                            aria-label="Sort territory"
+                            value={
+                              recommended ? "recommended" : q.sort || "fit"
+                            }
+                            onChange={(e) =>
+                              update({
+                                sales:
+                                  e.target.value === "recommended"
+                                    ? "recommended"
+                                    : "all",
+                                sort:
+                                  e.target.value === "recommended"
+                                    ? ""
+                                    : e.target.value,
+                                direction:
+                                  e.target.value === "name" ? "asc" : "desc",
+                              })
+                            }
                           >
-                            <b>{nice(r.name)}</b>
-                            <span>
-                              {nice(r.address)} · {nice(r.city)}, {r.state}
-                            </span>
-                            <small>
-                              {q.specialty === "all"
-                                ? labels[r.specialty] + " · "
-                                : ""}
-                              {r.observed} observed{" "}
-                              {r.observed === 1 ? "clinician" : "clinicians"}
-                              {!r.lat && " · Unmapped"}
-                            </small>
-                            <div className="cardPlan">
-                              {!recommended && <Status value={r.readiness} />}
-                              <Next site={r} />
-                              <span>
-                                {suggestion(r, query.data?.angles?.[r.id])}
-                              </span>
-                            </div>
-                          </button>
-                          <div className="cardend">
-                            {r.lat && (
+                            <option value="recommended">Priority</option>
+                            <option value="fit">Fit</option>
+                            <option value="name">Name</option>
+                            <option value="confidence">Confidence</option>
+                            <option value="observed">Clinicians</option>
+                          </select>
+                        </label>
+                      )}
+                    </div>
+                  )}
+                  {selected.size > 0 && (
+                    <div className="bulk">
+                      <b>{selected.size} selected</b>
+                      {!verification && (
+                        <button
+                          className="outline"
+                          onClick={() => {
+                            if (
+                              !addDay(
+                                [...selected],
+                                q.specialty || "orthopedic",
+                              )
+                            ) {
+                              notify(
+                                "My Day holds 11 stops. Remove stops or select fewer locations.",
+                              );
+                              return;
+                            }
+                            navigate("day");
+                          }}
+                        >
+                          <CalendarDays />
+                          Add to My Day
+                        </button>
+                      )}
+                      <button
+                        className="outline"
+                        onClick={() =>
+                          investigate({
+                            ids: [...selected],
+                            specialty: q.specialty || "orthopedic",
+                          })
+                        }
+                      >
+                        Research accounts
+                      </button>
+                      {territory && (
+                        <button
+                          className="outline"
+                          disabled={selected.size > 100 || locate.isPending}
+                          title="Send up to 100 selected public business streets to the US Census Geocoder"
+                          onClick={() => {
+                            if (
+                              confirm(
+                                "Look up " +
+                                  selected.size +
+                                  " selected public business addresses with the US Census Geocoder? Cached addresses will be reused.",
+                              )
+                            )
+                              locate.mutate([...selected]);
+                          }}
+                        >
+                          {locate.isPending ? "Mapping…" : "Geocode selected"}
+                        </button>
+                      )}
+                      {saveButton}
+                      <button
+                        title="Clear selection"
+                        aria-label="Clear selection"
+                        onClick={() => pick(new Set())}
+                      >
+                        <X />
+                      </button>
+                    </div>
+                  )}
+                  <ErrorLine error={query.error || remove.error} />
+                  {query.isLoading ? (
+                    <Empty message="Loading locations…" />
+                  ) : territory ? (
+                    <>
+                      <div className="sublabel">
+                        <label>
+                          <input
+                            aria-label="Select results"
+                            type="checkbox"
+                            checked={
+                              !!rows?.length &&
+                              rows.every((r) => selected.has(r.id))
+                            }
+                            onChange={all}
+                          />
+                          {q.scope === "all"
+                            ? "All candidates"
+                            : "Eligible locations"}
+                        </label>
+                        <button
+                          onClick={() =>
+                            update({ mapped: q.mapped ? "" : "false" })
+                          }
+                        >
+                          {q.mapped
+                            ? "Show both"
+                            : total - mapped.length + " unmapped"}
+                        </button>
+                      </div>
+                      {failed && (
+                        <p className="error">
+                          Basemap unavailable. Showing list only.{" "}
+                          <button onClick={() => fail(false)}>Retry map</button>
+                        </p>
+                      )}
+                      {!mapped.length && !!rows?.length && (
+                        <div className="perfWarn">
+                          <MapPin />
+                          <p>
+                            No mapped locations in these results. Select up to
+                            100 to geocode.
+                          </p>
+                        </div>
+                      )}
+                      <div className="cards scroll" ref={panel}>
+                        {rows?.map((r, i) => (
+                          <Fragment key={r.id}>
+                            {recommended &&
+                              rows[i - 1]?.readiness !== r.readiness && (
+                                <ReadinessGroup
+                                  state={r.readiness}
+                                  count={
+                                    query.data?.readiness_counts[r.readiness]
+                                  }
+                                />
+                              )}
+                            <div
+                              data-id={r.id}
+                              className={
+                                "card " +
+                                (r.id === active || selected.has(r.id)
+                                  ? "chosen "
+                                  : "") +
+                                (hover === r.id ? "hover" : "")
+                              }
+                              onMouseEnter={() => highlight(r.id)}
+                              onMouseLeave={() => highlight("")}
+                            >
+                              <input
+                                type="checkbox"
+                                aria-label={"Select " + nice(r.name)}
+                                checked={selected.has(r.id)}
+                                onChange={() => toggle(r.id)}
+                              />
                               <button
-                                title="Locate on map"
-                                aria-label={"Locate " + nice(r.name)}
+                                className="cardtext"
                                 onClick={() => {
                                   focus(r.id);
-                                  switchMap(true);
+                                  open(r);
                                 }}
                               >
-                                <MapPin />
+                                <b>{nice(r.name)}</b>
+                                <span>
+                                  {nice(r.address)} · {nice(r.city)}, {r.state}
+                                </span>
+                                <small>
+                                  {q.specialty === "all"
+                                    ? specialties[r.specialty] + " · "
+                                    : ""}
+                                  {r.observed} observed{" "}
+                                  {r.observed === 1
+                                    ? "clinician"
+                                    : "clinicians"}
+                                  {!r.lat && " · Unmapped"}
+                                </small>
+                                <div className="cardPlan">
+                                  {!recommended && (
+                                    <Status value={r.readiness} />
+                                  )}
+                                  <Next site={r} />
+                                  <span>
+                                    {suggestion(r, query.data?.angles?.[r.id])}
+                                  </span>
+                                </div>
                               </button>
-                            )}
-                          </div>
-                        </div>
-                      </Fragment>
-                    ))}
-                    {!rows?.length && !query.error && (
-                      <Empty message="No locations match these filters." />
-                    )}
-                  </div>
-                </>
-              ) : (
-                <>
-                  <AccountsTable
-                    title={title}
-                    filter={filterButton}
-                    salesView={sales ? salesView : undefined}
-                    counts={query.data?.readiness_counts}
-                    angles={query.data?.angles}
-                    rows={rows || []}
-                    q={q}
-                    update={update}
-                    selected={selected}
-                    toggle={toggle}
-                    all={all}
-                    open={open}
-                    verify={verification}
-                    remove={list ? (r) => remove.mutate(r) : undefined}
-                  />
-                  <footer className="pager">
-                    <span>
-                      {total ? 1 + pageNum * 50 : 0}–
-                      {Math.min(total, 50 * (pageNum + 1))} of {total}
-                    </span>
-                    <button
-                      aria-label="Previous page"
-                      disabled={!pageNum}
-                      onClick={() =>
-                        update({ offset: String((pageNum - 1) * 50) })
-                      }
-                    >
-                      <ChevronLeft />
-                    </button>
-                    <button
-                      aria-label="Next page"
-                      disabled={50 * (pageNum + 1) >= total}
-                      onClick={() =>
-                        update({ offset: String((pageNum + 1) * 50) })
-                      }
-                    >
-                      <ChevronRight />
-                    </button>
-                  </footer>
+                              <div className="cardend">
+                                {r.lat && (
+                                  <button
+                                    title="Locate on map"
+                                    aria-label={"Locate " + nice(r.name)}
+                                    onClick={() => {
+                                      focus(r.id);
+                                      switchMap(true);
+                                    }}
+                                  >
+                                    <MapPin />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          </Fragment>
+                        ))}
+                        {!rows?.length && !query.error && (
+                          <Empty message="No locations match these filters." />
+                        )}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <AccountsTable
+                        title={title}
+                        filter={filterButton}
+                        salesView={sales ? salesView : undefined}
+                        counts={query.data?.readiness_counts}
+                        angles={query.data?.angles}
+                        rows={rows || []}
+                        q={q}
+                        update={update}
+                        selected={selected}
+                        toggle={toggle}
+                        all={all}
+                        open={open}
+                        verify={verification}
+                        remove={list ? (r) => remove.mutate(r) : undefined}
+                      />
+                      <footer className="pager">
+                        <span>
+                          {total ? 1 + pageNum * 50 : 0}–
+                          {Math.min(total, 50 * (pageNum + 1))} of {total}
+                        </span>
+                        <button
+                          aria-label="Previous page"
+                          disabled={!pageNum}
+                          onClick={() =>
+                            update({ offset: String((pageNum - 1) * 50) })
+                          }
+                        >
+                          <ChevronLeft />
+                        </button>
+                        <button
+                          aria-label="Next page"
+                          disabled={50 * (pageNum + 1) >= total}
+                          onClick={() =>
+                            update({ offset: String((pageNum + 1) * 50) })
+                          }
+                        >
+                          <ChevronRight />
+                        </button>
+                      </footer>
+                    </>
+                  )}
                 </>
               )}
             </div>

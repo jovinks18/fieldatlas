@@ -1,0 +1,47 @@
+# Settings for the practice agent. Edit freely. Restart the API afterwards.
+
+# One setting swaps the model. FIELDATLAS_AGENT_MODEL in .env overrides it.
+model = "gemini-helium"
+# Each free model has its own daily limit. When one runs out or is too busy, the run
+# continues on the next. Leave the list empty to use one model only.
+fallbacks = ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
+
+# Hard limits for one run.
+max_picks = 20
+searches = 40
+turns = 16
+minutes = 12
+
+# Groups above this size go to their own list, because a rep cannot win them by walking in.
+large_group = 200
+
+# Points add up to 100. Each part is explained on the practice card.
+# "led" replaces "independent" when a physician runs the practice but no source names an owner.
+[points]
+group = 30
+specialty = 20
+office = 10
+independent = 25
+led = 10
+need = 15
+
+# Customers to leave out go in config/customers.toml, which Git ignores:
+#   [[customers]]
+#   name = "Example Clinic"
+#   org = "0000000000"   # CMS group id, optional
+
+# Specialties the national scoring run does not cover yet.
+# Counts come from the specialty mix already stored for every office.
+[specialties.pain]
+label = "PAIN MANAGEMENT"
+labels = ["PAIN MANAGEMENT", "INTERVENTIONAL PAIN MANAGEMENT"]
+persona = "Practice administrator or authorization coordinator"
+workflows = ["scheduling a pain consultation", "routing referrals with imaging records", "checking coverage before a procedure", "tracking procedure authorization requests", "arranging follow-up appointments"]
+questions = ["How does a new referral reach scheduling?", "Who tracks authorization before a procedure?", "How do you follow up with patients between visits?"]
+
+[specialties.dermatology]
+label = "DERMATOLOGY"
+labels = ["DERMATOLOGY", "MICROGRAPHIC DERMATOLOGIC SURGERY (MDS)"]
+persona = "Practice manager or front desk lead"
+workflows = ["scheduling new patient visits", "routing referrals for skin checks", "checking coverage before a procedure", "tracking medication authorization requests", "recalling patients for annual skin checks"]
+questions = ["What happens when a new patient call is missed?", "Who handles authorization for medications?", "How are patients reminded about annual skin checks?"]

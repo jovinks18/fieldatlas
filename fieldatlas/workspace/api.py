@@ -17,7 +17,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from ..source import now
-from .queries import Filters, Page, Target, Site, query, rankings
+from .queries import AnyTarget, Filters, Page, Target, Site, query, rankings
 from .state import Workspace, log
 from ..markets.catalog import HOME
 from .verification import Body, DB, WS, Review, change, check
@@ -139,32 +139,32 @@ def export(db: DB, filters: Params):
 
 
 @router.get("/accounts/{sid}", response_model=Detail)
-def detail(sid: str, db: DB, ws: WS, specialty: Target = "orthopedic"):
+def detail(sid: str, db: DB, ws: WS, specialty: AnyTarget = "orthopedic"):
     check((specialty, sid) in ws.facts)
     return ws.detail(db, specialty, sid)
 
 
 @router.get("/accounts/{sid}/brief")
-def get_brief(sid: str, db: DB, ws: WS, specialty: Target = "orthopedic") -> dict:
+def get_brief(sid: str, db: DB, ws: WS, specialty: AnyTarget = "orthopedic") -> dict:
     result = detail(sid, db, ws, specialty)["brief"]
     check(result, "No eligible brief")
     return result
 
 
 @router.get("/accounts/{sid}/scores")
-def scores(sid: str, db: DB, ws: WS, specialty: Target = "orthopedic") -> dict:
+def scores(sid: str, db: DB, ws: WS, specialty: AnyTarget = "orthopedic") -> dict:
     result = detail(sid, db, ws, specialty)
     return {k: result[k] for k in ("run_id", "account", "components")}
 
 
 @router.get("/accounts/{sid}/evidence")
-def evidence(sid: str, db: DB, ws: WS, specialty: Target = "orthopedic") -> dict:
+def evidence(sid: str, db: DB, ws: WS, specialty: AnyTarget = "orthopedic") -> dict:
     result = detail(sid, db, ws, specialty)
     return {k: result[k] for k in ("evidence", "history")}
 
 
 @router.get("/organizations/{org}", response_model=Page)
-def organization(org: str, db: DB, specialty: Target = "orthopedic"):
+def organization(org: str, db: DB, specialty: AnyTarget = "orthopedic"):
     result = query(db, Filters(org=org, specialty=specialty, scope="all"), True)
     check(result["total"], "Unknown organization")
     return result
@@ -172,14 +172,14 @@ def organization(org: str, db: DB, specialty: Target = "orthopedic"):
 
 @router.post("/accounts/{sid}/evidence/preview")
 def preview(
-    sid: str, review: Review, db: DB, ws: WS, specialty: Target = "orthopedic"
+    sid: str, review: Review, db: DB, ws: WS, specialty: AnyTarget = "orthopedic"
 ) -> dict:
     return change(ws, db, sid, specialty, review, False)
 
 
 @router.post("/accounts/{sid}/evidence")
 def record(
-    sid: str, review: Review, db: DB, ws: WS, specialty: Target = "orthopedic"
+    sid: str, review: Review, db: DB, ws: WS, specialty: AnyTarget = "orthopedic"
 ) -> dict:
     return change(ws, db, sid, specialty, review, True)
 
@@ -291,6 +291,8 @@ def create_app(data=None, path=None):
     from ..integrations.api import router as integrations
     from ..research.api import router as research
     from ..research.jobs import reset, worker
+    from ..agent.api import router as agent
+    from ..agent.runner import reset as reset_agent
 
     @asynccontextmanager
     async def lifespan(app):
@@ -302,6 +304,7 @@ def create_app(data=None, path=None):
         ws = app.state.workspace
         with closing(ws.open()) as db:
             reset(db, ws.sha)
+            reset_agent(db)
         stop = threading.Event()
         task = threading.Thread(target=worker, args=(ws, stop), daemon=True)
         task.start()
@@ -358,6 +361,7 @@ def create_app(data=None, path=None):
     app.include_router(planning)
     app.include_router(performance)
     app.include_router(integrations)
+    app.include_router(agent)
     return app
 
 

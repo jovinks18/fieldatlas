@@ -82,8 +82,9 @@ class Workspace:
                     r["org"] + "-" + r["address_id"]: r
                     for r in geocode.locations(g, self.sha)
                 }
-        from ..markets.catalog import Catalog
-        from ..markets.territory import initialize, Facts
+        from ..markets.catalog import Catalog, HOME
+        from ..markets.territory import initialize, project, Facts
+        from ..markets import added
 
         index = data / "national.duckdb"
         self.catalog = (
@@ -91,6 +92,13 @@ class Workspace:
             if index.exists()
             else None
         )
+        # Scored runs, plus the added specialties when the national index can count them.
+        self.models = dict(self.runs)
+        if self.catalog:
+            run, base = self.runs["orthopedic"]
+            cfg = added.config_for(base)
+            for t in cfg["specialties"].keys() - base["specialties"].keys():
+                self.models[t] = (run, cfg)
         path.parent.mkdir(exist_ok=True, parents=True)
         with closing(self.open()) as db, db:
             if db.execute("PRAGMA user_version").fetchone()[0] < 1:
@@ -107,6 +115,8 @@ class Workspace:
                 db.executescript((ROOT / "migrations/006.sql").read_text())
             if db.execute("PRAGMA user_version").fetchone()[0] < 7:
                 db.executescript((ROOT / "migrations/007.sql").read_text())
+            if db.execute("PRAGMA user_version").fetchone()[0] < 8:
+                db.executescript((ROOT / "migrations/008.sql").read_text())
             db.execute("BEGIN IMMEDIATE")
             initialize(self, db)
             history = {}
@@ -170,8 +180,17 @@ class Workspace:
             db.executemany(
                 "INSERT INTO projection VALUES (" + ",".join("?" * 22) + ")", batch
             )
+            if extra := self.models.keys() - self.runs.keys():
+                for r in self.catalog.sites(HOME):
+                    if r["id"] in seen:
+                        project(self, db, r, extra)
 
-        self.facts = Facts(self.facts, self.catalog)
+        self.facts = Facts(
+            self.facts,
+            self.catalog,
+            next((v[1] for t, v in self.models.items() if t not in self.runs), None)
+            or self.runs["orthopedic"][1],
+        )
 
     def open(self):
         db = sqlite3.connect(self.path, timeout=10, check_same_thread=False)
@@ -217,7 +236,7 @@ class Workspace:
             for e in current
         ):
             f = f | {"quality_flags": f["quality_flags"] + "|inconsistent_name"}
-        account, parts = evaluate(f, current, self.runs[t][1])
+        account, parts = evaluate(f, current, self.models[t][1])
         for scenario in ("balanced", "concentration", "expansion"):
             item = parts[scenario]["expansion"]
             item["explanation"] = item["explanation"].replace(
@@ -247,7 +266,7 @@ class Workspace:
         a["review_guidance"] = guidance
         f = self.facts[t, sid][0]
         summary = (
-            brief(a, parts, current, self.runs[t][1], self.source)
+            brief(a, parts, current, self.models[t][1], self.source)
             if a["eligible"]
             else None
         )
@@ -257,7 +276,7 @@ class Workspace:
             ] = f'{a["houston_sites"]} group locations in {a["city"]}, {a["state"]} (CMS postal city).'
         return dict(
             id=sid,
-            run_id=self.runs[t][0],
+            run_id=self.models[t][0],
             account=a,
             components=parts,
             geo=self.geo.get(sid, {}),

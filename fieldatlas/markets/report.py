@@ -158,7 +158,7 @@ def report(data, out):
         )
         lines += [
             "",
-            "Counts overlap across geographic levels. See [methodology and sources](../../MILESTONE_5C.md) and [full results](results.json).",
+            "Counts overlap across geographic levels. See [methodology and sources](../../reference/MILESTONE_5C.md) and [full results](results.json).",
         ]
         (out / "report.md").write_text("\n".join(lines) + "\n")
         print("\n".join(lines))

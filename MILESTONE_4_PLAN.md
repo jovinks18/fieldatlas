@@ -1,9 +1,0 @@
-# Milestone 4 plan · Research and territory quality
-
-Reviewed the tracked repository, M1–3 reports and specifications, app and evidence code, SQL, scoring configuration, tests, DuckDB and live SQLite state at 117aa6f. The current snapshot has 2,467 candidates, 119 eligible group-locations, 47 eligible groups, 14 eligible misses and four held locations. No configured search or LLM key was found. Use the available research tool to identify public URLs and the app to retrieve and evaluate them. Do not contact practices.
-
-1. Persist a per-release baseline from actual active evidence, scores and geocodes before retries. Preserve the original geocoding cache, raw records and analytical file. Try equivalent street formats through Census and accept only consistent, bounded, exact street matches. Report failures individually.
-2. Add a SQLite migration for leased research jobs, public source summaries, pending proposals and immutable reviews. Keep worker writes short and use the existing scoring transaction only on explicit approval. No automatic corrections, vendor access, outreach or changes to the scoring engine.
-3. Separate discovery, budgeted public-only retrieval, minimal structured extraction, grounded optional model extraction and conservative branch matching. Respect robots, access rules and public source terms. Exclude personal contact data. Distinguish observed workflows from hypotheses.
-4. Run a balanced pilot across distinct high-fit groups and a separate investigation of holds. Record each failure as well as each success. Preserve contradictory numbers, branch IDs and shared roster information.
-5. Extend the existing detail drawer, selection controls, lists and queue. Add job monitoring, comparisons, preview, human decisions and audit. Validate on isolated state, run real browser checks and capture screenshots. Document actual metrics, commands, external dependencies and limits in MILESTONE_4.md and README.

@@ -29,6 +29,8 @@ export default defineConfig({
         OPENAI_API_KEY: "",
         FIELDATLAS_ALLOW_PAID_OPENAI: "0",
         FIELDATLAS_NO_KEYCHAIN: "1",
+        FIELDATLAS_ENV_FILE: state + ".env",
+        GEMINI_API_KEY: "",
       },
       url: "http://127.0.0.1:8011/api/v1/health",
       reuseExistingServer: false,

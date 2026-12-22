@@ -25,7 +25,7 @@ import {
   Status,
   nice,
   telephone,
-  labels,
+  specialties,
   number,
   Info,
 } from "./core";
@@ -387,7 +387,7 @@ function SalesBrief({
     " of " +
     r.observed +
     " clinicians here in " +
-    labels[r.specialty].toLowerCase() +
+    specialties[r.specialty].toLowerCase() +
     ".";
   const context = hint
     ? (hint.scope === "Branch" ? "Branch" : "Organization") +
@@ -416,7 +416,7 @@ function SalesBrief({
         <div>
           <div className="briefMeta">
             <Status value={r.readiness} />
-            <span>{labels[r.specialty]}</span>
+            <span>{specialties[r.specialty]}</span>
             <span>
               {r.observed} observed{" "}
               {r.observed === 1 ? "clinician" : "clinicians"}
@@ -721,8 +721,8 @@ export function AccountDetail({
                   <div className="evidence" key={x.seq}>
                     <b>{new Date(x.created_at).toLocaleString()}</b>
                     <p>
-                      {JSON.parse(x.previous_scores)[r.specialty].readiness} →{" "}
-                      {JSON.parse(x.new_scores)[r.specialty].readiness}
+                      {JSON.parse(x.previous_scores)[r.specialty]?.readiness} →{" "}
+                      {JSON.parse(x.new_scores)[r.specialty]?.readiness}
                     </p>
                     {(JSON.parse(x.payload) as Evidence[]).map((e) => (
                       <p key={e.evidence_id}>

@@ -8,6 +8,7 @@ import "./shell.css";
 import "./performance.css";
 import "./overview.css";
 import "./screens.css";
+import "./agent.css";
 const heading = localFont({
   src: "./fonts/InterTight-SemiBold.woff2",
   weight: "600",

@@ -74,6 +74,8 @@ def compare(a, page, shared=False):
             "orthopedic": ("orthop",),
             "cardiology": ("cardio", "heart"),
             "gastroenterology": ("gastro", "digestive"),
+            "pain": ("pain",),
+            "dermatology": ("derm", "skin"),
         }[a["target"]]
     )
     reasons = [

@@ -6,6 +6,7 @@ from fastapi import HTTPException
 from .catalog import HOME
 from ..intelligence.engine import evaluate
 from .. import geocode
+from . import added
 
 PREPARE = Lock()
 GEOCODE = Lock()
@@ -16,7 +17,7 @@ def fact(row, t, cfg):
         row,
         target=t,
         target_label=cfg["specialties"][t]["label"],
-        target_clinicians=row[t],
+        target_clinicians=row[t] if t in row else added.count(row, t),
         group_rank=None,
         decision="market baseline computed at query time",
     )
@@ -25,9 +26,10 @@ def fact(row, t, cfg):
 class Facts(dict):
     """Legacy facts keep their original snapshots. Other details load by stable CMS key."""
 
-    def __init__(self, legacy, catalog):
+    def __init__(self, legacy, catalog, cfg):
         super().__init__(legacy)
         self.catalog = catalog
+        self.cfg = cfg
 
     def __contains__(self, key):
         if super().__contains__(key):
@@ -35,7 +37,7 @@ class Facts(dict):
         t, sid = key
         return bool(
             self.catalog
-            and t in self.catalog.cfg["specialties"]
+            and t in self.cfg["specialties"]
             and self.catalog.site(sid)
         )
 
@@ -43,8 +45,8 @@ class Facts(dict):
         if key not in self:
             raise KeyError(key)
         t, sid = key
-        row = fact(self.catalog.site(sid), t, self.catalog.cfg)
-        a = evaluate(row, [], self.catalog.cfg)[0]
+        row = fact(self.catalog.site(sid), t, self.cfg)
+        a = evaluate(row, [], self.cfg)[0]
         return (
             row,
             a["commercial_fit"],
@@ -59,6 +61,7 @@ def initialize(ws, db):
         [
             ws.sha,
             sorted(v[0] for v in ws.runs.values()),
+            sorted(ws.models),
             ws.catalog.path.stat().st_mtime_ns if ws.catalog else None,
         ]
     )
@@ -96,6 +99,45 @@ def initialize(ws, db):
         [(k, *v) for k, v in local.items()],
     )
     db.execute("INSERT OR IGNORE INTO prepared VALUES(?)", [HOME])
+
+
+def project(ws, db, r, targets):
+    """One searchable row per specialty. Added specialties only where a clinician lists one."""
+    sid = r["id"]
+    geo = ws.geo.get(sid, {})
+    history = ws.history(db, sid)
+    for t in targets:
+        f = fact(r, t, ws.models[t][1])
+        if t not in ws.runs and not f["target_clinicians"]:
+            continue
+        a = ws.calculate(t, sid, history, f)[0]
+        db.execute(
+            "INSERT INTO projection VALUES(" + ",".join("?" * 22) + ")",
+            (
+                sid,
+                t,
+                r["org_pac_id"],
+                r["facility_name"],
+                " ".join(filter(None, [r["adr_ln_1"], r["adr_ln_2"]])),
+                r["phone"],
+                r["observed_clinicians"],
+                f["target_clinicians"],
+                a["target_share"],
+                r["houston_sites"],
+                a["commercial_fit"],
+                a["confidence"],
+                a["coverage"],
+                a["readiness"],
+                a["next_action"],
+                int(a["eligible"]),
+                geo.get("status", "NOT_GEOCODED"),
+                geo.get("latitude"),
+                geo.get("longitude"),
+                None,
+                a["concentration_fit"],
+                a["expansion_fit"],
+            ),
+        )
 
 
 def prepare(ws, db, key):
@@ -152,38 +194,7 @@ def prepare(ws, db, key):
                     )
                 )
                 db.execute("INSERT INTO search VALUES(?,?)", [sid, content])
-                geo = ws.geo.get(sid, {})
-                history = ws.history(db, sid)
-                for t in ws.runs:
-                    f = fact(r, t, c.cfg)
-                    a = ws.calculate(t, sid, history, f)[0]
-                    db.execute(
-                        "INSERT INTO projection VALUES(" + ",".join("?" * 22) + ")",
-                        (
-                            sid,
-                            t,
-                            r["org_pac_id"],
-                            r["facility_name"],
-                            addr,
-                            r["phone"],
-                            r["observed_clinicians"],
-                            r[t],
-                            a["target_share"],
-                            r["houston_sites"],
-                            a["commercial_fit"],
-                            a["confidence"],
-                            a["coverage"],
-                            a["readiness"],
-                            a["next_action"],
-                            int(a["eligible"]),
-                            geo.get("status", "NOT_GEOCODED"),
-                            geo.get("latitude"),
-                            geo.get("longitude"),
-                            None,
-                            a["concentration_fit"],
-                            a["expansion_fit"],
-                        ),
-                    )
+                project(ws, db, r, ws.models)
             db.execute("INSERT INTO prepared VALUES(?)", [key])
 
 

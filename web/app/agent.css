@@ -1,0 +1,212 @@
+/* The practice agent takes the list column of My Territory. */
+.agentTop .perfInfo {
+  margin-right: 4px;
+}
+.agent h3 {
+  margin: 0;
+  font-family: var(--font-heading), sans-serif;
+  font-size: 16px;
+}
+.agentAsk,
+.agentSteps,
+.agentOthers {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--soft);
+}
+.territory.fallback .agent > :not(.card) {
+  grid-column: 1/-1;
+}
+.agentAsk textarea {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  padding: 10px 12px;
+  border-width: 1px;
+  border-style: solid;
+  border-radius: 10px;
+  font: inherit;
+  line-height: 1.45;
+}
+.agentAsk > div,
+.agentSteps > header,
+.agentHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.agentAsk > div {
+  justify-content: space-between;
+  margin-top: 10px;
+}
+.agent small {
+  color: var(--muted);
+}
+.agentNote {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--warn);
+  color: var(--warntext);
+  line-height: 1.45;
+}
+.agentSteps > .agentNote {
+  margin-top: 12px;
+}
+.agentSteps > header > small,
+.agentHead > small {
+  margin-left: auto;
+}
+.agentHead {
+  min-height: 34px;
+  padding: 6px 2px 0;
+}
+.agentHead > button {
+  margin-left: auto;
+}
+.agentHead > small + button {
+  margin-left: 0;
+}
+.agent ol,
+.agent ul {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.agent ol li {
+  display: flex;
+  gap: 9px;
+  color: var(--second);
+  line-height: 1.4;
+}
+.agent ol svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+  color: var(--green);
+}
+.agent ol .now {
+  color: var(--ink);
+  font-weight: 550;
+}
+.agent ol .now svg {
+  color: var(--blue);
+  animation: agentTurn 1.1s linear infinite;
+}
+@keyframes agentTurn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent ol .now svg {
+    animation: none;
+  }
+}
+.agent .agentGroup {
+  grid-column: 1/-1;
+  margin: 6px 2px 0;
+  color: var(--late);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.agent .agentGroup.ok {
+  color: var(--green);
+}
+.agentGroup span {
+  margin-left: 8px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.pick .cardtext > button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  text-align: left;
+  white-space: normal;
+}
+.pick .cardtext > button > * {
+  display: block;
+}
+.agent .pick ul {
+  gap: 4px;
+  margin-top: 9px;
+  color: var(--second);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.agent li a {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 4px;
+  color: var(--blue);
+}
+.agent li a svg {
+  width: 11px;
+  height: 11px;
+  margin: 0;
+}
+.agentScore {
+  flex: none;
+  min-width: 34px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--track);
+  font-size: 13px;
+  text-align: center;
+}
+.agentOthers > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.agentOthers > summary span {
+  margin-left: 8px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.agentOthers > button {
+  margin-top: 12px;
+}
+.agentOthers li > * {
+  display: block;
+}
+.agentOthers li > span {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.agentApprove {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px 16px;
+  border-top: 1px solid var(--line);
+}
+.agentApprove > :is(input, b) {
+  flex: 1;
+  min-width: 0;
+}
+.agentApprove > input {
+  height: 36px;
+  padding-inline: 12px;
+  border-radius: 10px;
+}
+.agentApprove > b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--green);
+}
+.agentApprove > button {
+  flex: none;
+}
+@media (max-width: 900px) {
+  .mapmode:not(.fallback) .agentApprove {
+    display: none;
+  }
+}

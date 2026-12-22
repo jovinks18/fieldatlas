@@ -207,7 +207,7 @@ def prepare(ws, db, t, sid):
     digest = sha256(
         json.dumps(local, sort_keys=True, separators=(",", ":")).encode()
     ).hexdigest()
-    specialty = "orthopedics" if t == "orthopedic" else t
+    specialty = {"orthopedic": "orthopedics", "pain": "pain management"}.get(t, t)
     rationale = f'CMS lists {context["target"]} of {context["observed"]} clinicians here in {specialty}.'
     if plays:
         rationale += " Explore whether the team shares an intake process."

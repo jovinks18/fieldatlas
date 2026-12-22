@@ -5,12 +5,14 @@ from typing import Literal
 from pydantic import BaseModel, Field, ConfigDict, model_validator
 
 Target = Literal["orthopedic", "gastroenterology", "cardiology"]
+# Pain and dermatology come from config/agent.toml. Market totals exclude them.
+AnyTarget = Target | Literal["pain", "dermatology"]
 Status = Literal["VISIT_READY", "CALL_FIRST", "RESEARCH_REQUIRED", "EXCLUDED", "HOLD"]
 
 
 class Site(BaseModel):
     id: str
-    specialty: Target
+    specialty: AnyTarget
     org: str
     city: str | None = None
     state: str | None = None
@@ -46,7 +48,7 @@ class Page(BaseModel):
 
 class Filters(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    specialty: Target | Literal["all"] = "orthopedic"
+    specialty: AnyTarget | Literal["all"] = "orthopedic"
     market: str = Field(HOME, max_length=160)
     scope: Literal["eligible", "all"] = "eligible"
     view: Literal["locations", "organizations"] = "locations"
@@ -107,6 +109,8 @@ def query(db, f, full=False):
         add("id IN (SELECT id FROM territory_sites WHERE market=?)", f.market)
     if f.specialty != "all":
         add("specialty=?", f.specialty)
+    elif not f.list_id:
+        add("specialty IN ('orthopedic','gastroenterology','cardiology')")
     if f.scope == "eligible" and not f.list_id and f.readiness != "EXCLUDED":
         add("eligible=1")
     for field, column in [("org", "org"), ("site", "id")]:

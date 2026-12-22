@@ -27,6 +27,7 @@ def main():
             if cmd[0] == "npm":
                 env.pop("TAVILY_API_KEY", None)
                 env.pop("OPENAI_API_KEY", None)
+                env.pop("GEMINI_API_KEY", None)
             children.append(subprocess.Popen(cmd, start_new_session=True, env=env))
         while all(c.poll() is None for c in children):
             time.sleep(0.5)

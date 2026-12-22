@@ -16,7 +16,7 @@ import {
   Status,
   nice,
   ErrorLine,
-  labels,
+  specialties,
 } from "./core";
 import maplibregl from "maplibre-gl";
 
@@ -325,7 +325,7 @@ function RouteResult({
                   </button>
                   <p>{nice(s.address)}</p>
                   <p>
-                    {clock(v.start)} – {clock(v.finish)} · {labels[s.specialty]}
+                    {clock(v.start)} – {clock(v.finish)} · {specialties[s.specialty]}
                   </p>
                   <div className="between">
                     <Status value={s.readiness} />

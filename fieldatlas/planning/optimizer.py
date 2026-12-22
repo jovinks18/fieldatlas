@@ -2,7 +2,7 @@
 from typing import Annotated, Literal
 from pydantic import Field, model_validator
 from ..workspace.verification import Body
-from ..workspace.queries import Target
+from ..workspace.queries import AnyTarget
 
 Minute = Annotated[int, Field(ge=0, le=1440, strict=True)]
 Point = tuple[
@@ -13,7 +13,7 @@ Window = tuple[Minute, Minute]
 
 class Selection(Body):
     id: str = Field(min_length=1, max_length=200)
-    specialty: Target | Literal["all"]
+    specialty: AnyTarget | Literal["all"]
 
 
 class Visit(Selection):

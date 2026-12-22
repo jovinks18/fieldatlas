@@ -108,7 +108,29 @@ def reset(db):
     )
 
 
-def reserve(db, cred, operation, job=None, estimate=0, retry=0, cached=False):
+def agent_limit(db, run, info, s):
+    """Credits the practice agent may still use, for this run and this practice today."""
+    row = db.execute(
+        "SELECT status,searches FROM agent_runs WHERE id=?", [run["id"]]
+    ).fetchone()
+    if not row or row["status"] != "RUNNING":
+        raise ProviderError("CANCELLED")
+    spent = db.execute(
+        """SELECT coalesce(sum(u.estimated),0) FROM provider_usage u
+        JOIN agent_searches a ON a.usage_id=u.id WHERE a.run=?""",
+        [run["id"]],
+    ).fetchone()[0]
+    today = db.execute(
+        """SELECT coalesce(sum(estimated),0) FROM provider_usage
+        WHERE site=? AND operation='search' AND date(requested)=date('now')""",
+        [run["site"]],
+    ).fetchone()[0]
+    return min(info["available"], row["searches"] - spent, s.per_account - today)
+
+
+def reserve(
+    db, cred, operation, job=None, estimate=0, retry=0, cached=False, run=None
+):
     uid = uuid4().hex
     with db:
         db.execute("BEGIN IMMEDIATE")
@@ -158,6 +180,9 @@ def reserve(db, cred, operation, job=None, estimate=0, retry=0, cached=False):
                     if info["status"] != "CONNECTED"
                     else "REVALIDATE_BALANCE"
                 )
+            if run and estimate > agent_limit(db, run, info, s):
+                raise ProviderError("BUDGET_EXHAUSTED")
+        if operation == "search" and not run:
             b = db.execute(
                 """SELECT b.id,b.ceiling FROM discovery_runs r JOIN discovery_batches b ON b.id=r.batch WHERE r.job=?""",
                 [job["id"]],
@@ -186,6 +211,7 @@ def reserve(db, cred, operation, job=None, estimate=0, retry=0, cached=False):
                 s.limits[opts["mode"]][0] - spent,
             ):
                 raise ProviderError("BUDGET_EXHAUSTED")
+        if operation == "search":
             db.execute(
                 "UPDATE integration_settings SET balance=balance-? WHERE provider=?",
                 [estimate, NAME],
@@ -197,8 +223,8 @@ def reserve(db, cred, operation, job=None, estimate=0, retry=0, cached=False):
                 NAME,
                 operation,
                 job and job["id"],
-                job and job["site"].split("-")[0],
-                job and job["site"],
+                (job or run) and (job or run)["site"].split("-")[0],
+                (job or run) and (job or run)["site"],
                 now(),
                 ts,
                 "CACHE_HIT" if cached else "RESERVED",
@@ -213,6 +239,8 @@ def reserve(db, cred, operation, job=None, estimate=0, retry=0, cached=False):
                 None,
             ],
         )
+        if run:
+            db.execute("INSERT INTO agent_searches VALUES(?,?)", [uid, run["id"]])
         if job:
             db.execute(
                 "INSERT INTO discovery_attempts SELECT ?,id FROM discovery_queries WHERE job=? AND status='SEARCHING'",
@@ -221,11 +249,11 @@ def reserve(db, cred, operation, job=None, estimate=0, retry=0, cached=False):
     return uid
 
 
-def request(db, cred, spec=None, job=None, retry=0):
+def request(db, cred, spec=None, job=None, retry=0, run=None):
     api = registry.provider(NAME, cred.value, settings(db).timeout)
     operation = "usage" if spec is None else "search"
     estimate = api.estimate_usage(spec) if spec else 0
-    uid = reserve(db, cred, operation, job, estimate, retry)
+    uid = reserve(db, cred, operation, job, estimate, retry, run=run)
     start = time.monotonic()
     failure = response = None
     try:

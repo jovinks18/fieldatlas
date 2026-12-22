@@ -7,7 +7,7 @@ from pydantic import Field, model_validator
 from ..integrations import ledger
 from ..integrations.base import ProviderError
 from ..workspace.verification import Body
-from ..workspace.queries import Target
+from ..workspace.queries import AnyTarget
 from ..research import jobs
 from ..source import now
 from .classify import OBJECTIVES, directory, professional_listing
@@ -15,7 +15,7 @@ from .classify import OBJECTIVES, directory, professional_listing
 
 class Plan(Body):
     ids: list[str] = Field(min_length=1, max_length=150)
-    specialty: Target | None = None
+    specialty: AnyTarget | None = None
     mode: ledger.Mode = "STANDARD"
     objectives: list[str] = Field(
         default_factory=lambda: list(OBJECTIVES), min_length=1, max_length=6

@@ -67,6 +67,8 @@ SPECIALTY = {
     "orthopedic": "orthopedics",
     "cardiology": "cardiology",
     "gastroenterology": "gastroenterology",
+    "pain": "pain management",
+    "dermatology": "dermatology",
 }
 
 

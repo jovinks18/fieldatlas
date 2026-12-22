@@ -26,6 +26,7 @@ import {
   Empty,
   Info,
   labels,
+  specialties,
   Dialog,
   ErrorLine,
   number,
@@ -69,7 +70,7 @@ const columns: ColumnDef<Site>[] = [
   {
     accessorKey: "specialty",
     header: "Specialty",
-    cell: ({ row }) => labels[row.original.specialty],
+    cell: ({ row }) => specialties[row.original.specialty],
   },
   { accessorKey: "observed", header: "Clinicians" },
   { accessorKey: "target_count", header: "Target" },

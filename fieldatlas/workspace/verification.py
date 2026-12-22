@@ -157,8 +157,8 @@ def change(ws, db, sid, t, review, save):
             k: item[k] for k in ("readiness", "confidence", "coverage", "next_action")
         }
 
-    old = {s: state(s, history) for s in ws.runs}
-    new = {s: state(s, history + additions) for s in ws.runs}
+    old = {s: state(s, history) for s in ws.models}
+    new = {s: state(s, history + additions) for s in ws.models}
     if save:
         for s, v in new.items():
             db.execute(

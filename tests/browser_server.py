@@ -6,7 +6,7 @@ import tempfile
 import time
 import json
 import hashlib
-from fieldatlas.integrations import credentials, registry
+from fieldatlas.integrations import credentials, registry as providers
 from fieldatlas.integrations.base import Search, Result, ProviderError
 from fieldatlas.discovery.classify import queries
 from fieldatlas.research.providers import EXCLUDED
@@ -70,7 +70,42 @@ if __name__ == "__main__":
         def search(self, spec):
             raise ProviderError("INVALID_CREDENTIALS", 401)
 
-    registry.PROVIDERS["tavily"] = BlockNetwork
+    providers.PROVIDERS["tavily"] = BlockNetwork
+    # The agent test asks for its own simulated web and model with a second marker.
+    from agent_fixture import Pages, Script, registered
+    from fieldatlas.agent import gemini, registry
+
+    simulated = Path(str(dest) + ".agent")
+
+    class Web(BlockNetwork):
+        def search(self, spec):
+            return Pages().search(spec) if simulated.exists() else super().search(spec)
+
+    class Slow(Script):
+        def turn(self, *args, **kw):
+            # Slow enough to watch the steps arrive.
+            time.sleep(0.7)
+            return super().turn(*args, **kw)
+
+    providers.PROVIDERS["tavily"] = Web
+    registry.find = registered
+    gemini.connect = lambda model, key, fallbacks: Slow()
+
+    # Simulated positions, kept out of data/geocodes.sqlite.
+    from fieldatlas.markets import api as markets
+
+    def place(ws, key, ids):
+        with ws.open() as db:
+            for sid in ids:
+                assert ws.facts["orthopedic", sid]
+                n = int(hashlib.sha256(sid.encode()).hexdigest(), 16)
+                db.execute(
+                    "UPDATE projection SET status='MATCHED',lat=?,lon=? WHERE id=?",
+                    [29.4 + n % 220 / 1000, -98.62 + n // 1000 % 220 / 1000, sid],
+                )
+        return dict(requested=len(ids), mapped=len(ids))
+
+    markets.locate = place
     # Browser tests only. Keep the connector behind a memory keyring and a
     # fixed in-process response even if the UI submits a different origin.
     from fieldatlas.integrations.crm import api as crm

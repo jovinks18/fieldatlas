@@ -9,7 +9,7 @@ from pydantic import Field
 
 from ..workspace.verification import Body, DB, WS, Review, change, check
 from ..workspace.state import log
-from ..workspace.queries import Target
+from ..workspace.queries import AnyTarget
 from ..source import now
 from . import jobs
 from .providers import validate, Failure
@@ -21,7 +21,7 @@ router = APIRouter(prefix="/api/v1/research")
 
 class Start(Body):
     ids: list[str] = Field(min_length=1, max_length=150)
-    specialty: Target | Literal["all"] = "all"
+    specialty: AnyTarget | Literal["all"] = "all"
     urls: list[str] = Field(default_factory=list, max_length=5)
     category: Literal[
         "Practice", "Location", "Health system", "Government", "Directory"

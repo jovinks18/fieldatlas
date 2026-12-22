@@ -16,3 +16,6 @@ web/playwright-report/
 *.tsbuildinfo
 .env*
 !.env.example
+# Kept on this computer only
+config/customers.toml
+reference/

@@ -44,6 +44,12 @@ export const labels: Query = {
   cardiology: "Cardiology",
   all: "All specialties",
 };
+/** Every specialty a location can have. Market totals and filters cover only `labels`. */
+export const specialties: Query = {
+  ...labels,
+  pain: "Pain management",
+  dermatology: "Dermatology",
+};
 export const statuses: Query = {
   RESEARCH_REQUIRED: "Research required",
   HOLD: "On hold",

@@ -28,7 +28,7 @@ class Search(BaseModel):
     maximum: int = Field(default=5, ge=1, le=20)
     topic: Literal["general", "news", "finance"] = "general"
     include: list[str] = Field(default_factory=list, max_length=10)
-    exclude: list[str] = Field(default_factory=list, max_length=10)
+    exclude: list[str] = Field(default_factory=list, max_length=40)
 
 
 class Result(BaseModel):

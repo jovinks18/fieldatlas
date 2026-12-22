@@ -9,7 +9,7 @@ import {
   Status,
   nice,
   ErrorLine,
-  labels,
+  specialties,
   Page,
   telephone,
   Start,
@@ -157,7 +157,7 @@ function Review({
   return (
     <div className="comparison">
       <section>
-        <div className="eyebrow">CMS · {labels[job.specialty]}</div>
+        <div className="eyebrow">CMS · {specialties[job.specialty]}</div>
         <h2>{nice(a.facility_name)}</h2>
         <p>
           {nice(a.adr_ln_1)} {nice(a.adr_ln_2 || "")}
@@ -708,7 +708,7 @@ export function Research({
                 <span>
                   <strong>{nice(j.name)}</strong>
                   <small>
-                    {nice(j.address)} · {labels[j.specialty]}
+                    {nice(j.address)} · {specialties[j.specialty]}
                   </small>
                 </span>
                 <span>
