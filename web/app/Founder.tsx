@@ -8,7 +8,6 @@ import {
   SlidersHorizontal,
   TriangleAlert,
   X,
-  ClipboardCheck,
 } from "lucide-react";
 import { api, Query, ErrorLine, Info, labels } from "./core";
 import {
@@ -138,10 +137,10 @@ function Controls({
   const { existing, reps, min, orgMin, targets, strategy, states } = settings;
   const [add, show] = useState(false);
   return (
-    <section className="setupPlan planControls">
-      <div className="between">
-        <h2>Plan settings</h2>
-        <button className="textLink" onClick={reset}>
+    <section className="perfBox setupPlan planControls">
+      <div className="perfTitle">
+        <h2>Plan</h2>
+        <button className="outline" onClick={reset}>
           Reset
         </button>
       </div>
@@ -177,7 +176,7 @@ function Controls({
           />
         </label>
         <label>
-          Min. eligible sites
+          Min. sites
           <input
             type="number"
             min="1"
@@ -187,7 +186,7 @@ function Controls({
         </label>
       </div>
       <label>
-        Min. eligible organizations
+        Min. organizations
         <input
           type="number"
           min="1"
@@ -196,7 +195,7 @@ function Controls({
         />
       </label>
       <label>
-        Commercial strategy
+        Strategy
         <select
           value={strategy}
           onChange={(e) => edit("strategy", e.target.value)}
@@ -208,7 +207,7 @@ function Controls({
         </select>
       </label>
       <fieldset>
-        <legend>Target specialties</legend>
+        <legend>Specialties</legend>
         {Object.entries(labels)
           .filter(([k]) => k !== "all")
           .map(([k, v]) => (
@@ -258,32 +257,14 @@ function Controls({
   );
 }
 
-function Metrics({ entries }: { entries: [string, string, string][] }) {
-  return (
-    <dl className="founderMetrics">
-      {entries.map(([name, n, note]) => (
-        <div key={name}>
-          <dt>{name}</dt>
-          <dd>{n}</dd>
-          <small>{note}</small>
-        </div>
-      ))}
-    </dl>
-  );
-}
-function Scope({ settings }: { settings: Settings }) {
-  const { strategy, targets, reps } = settings;
-  return (
-    <p className="planScope">
-      {strategies[strategy]} strategy <span>·</span>{" "}
-      {targets.length === 3
-        ? "All specialties"
-        : targets.map((k) => labels[k]).join(" and ")}{" "}
-      <span>·</span> {reps} new{" "}
-      {reps === "1" ? "representative" : "representatives"}
-    </p>
-  );
-}
+const describePlan = (strategy: string, targets: string[], reps: string) =>
+  [
+    strategies[strategy],
+    fmt(+reps) + (+reps === 1 ? " new rep" : " new reps"),
+    targets.length === 3
+      ? "All specialties"
+      : targets.map((k) => labels[k]).join(" and "),
+  ].join(" · ");
 
 const counts = "Zero One Two Three Four Five Six Seven Eight Nine".split(" ");
 /** What the numbers on Overview mean, one click away from each of them. */
@@ -362,15 +343,7 @@ export function Overview({
                   : "No market fits this plan"
                 : "Markets to open next"}
             </h1>
-            <p>
-              {[
-                strategies[strategy],
-                plural(+reps, "new rep"),
-                targets.length === 3
-                  ? "All specialties"
-                  : targets.map((k) => labels[k]).join(" and "),
-              ].join(" · ")}
-            </p>
+            <p>{describePlan(strategy, targets, reps)}</p>
           </div>
           <div className="rowline">
             <button
@@ -616,12 +589,9 @@ function Readiness({
       ),
   });
   return (
-    <section className="execution">
-      <div className="between">
-        <h2>
-          <ClipboardCheck />
-          Execution readiness
-        </h2>
+    <section className="perfBox execution">
+      <div className="perfTitle">
+        <h2>Ready to visit?</h2>
         <select
           aria-label="Check market readiness"
           value={market?.key || ""}
@@ -636,24 +606,27 @@ function Readiness({
         </select>
       </div>
       {!market ? (
-        <p>
-          Visit readiness is unknown until checked. It does not affect market
-          scores.
-        </p>
+        <p>Readiness is unknown until you check a market.</p>
       ) : (
         <>
           <ErrorLine error={counts.error} />
           {counts.isLoading && <p>Checking {market.label}…</p>}
           {counts.data && (
-            <div className="between readyLine">
-              <p>
-                <b>{counts.data.VISIT_READY || 0} visit ready</b> ·{" "}
-                {counts.data.CALL_FIRST || 0} call first ·{" "}
-                {counts.data.RESEARCH_REQUIRED || 0} need research ·{" "}
-                {counts.data.HOLD || 0} on hold
-              </p>
+            <div className="readyLine">
+              {(
+                [
+                  ["VISIT_READY", "visit ready"],
+                  ["CALL_FIRST", "call first"],
+                  ["RESEARCH_REQUIRED", "need research"],
+                  ["HOLD", "on hold"],
+                ] as const
+              ).map(([k, name]) => (
+                <span key={k} className={k}>
+                  <b>{counts.data[k] || 0}</b> {name}
+                </span>
+              ))}
               <button
-                className="textLink"
+                className="outline"
                 onClick={() => verify(market, specialty)}
               >
                 Open verification <ArrowRight />
@@ -679,13 +652,18 @@ export function ExpansionPlanner({
 }) {
   const plan = usePlan();
   const { settings, data: d, specialty, error, loading } = plan;
+  const { strategy, targets, reps } = settings;
   return (
-    <div className="explorer scroll founder">
-      <div className="founderBody">
-        <div className="between founderHeading">
+    <div className="explorer scroll perf founder">
+      <div className="perfBody">
+        <div className="perfHeading">
           <div>
-            <h1>Expansion Planner</h1>
-            <Scope settings={settings} />
+            <h1>
+              {d
+                ? d.items.length + " of " + reps + " reps have a market"
+                : "Plan your expansion"}
+            </h1>
+            <p>{describePlan(strategy, targets, reps)}</p>
           </div>
           <button className="outline" onClick={back}>
             Market rankings <ArrowUpRight />
@@ -698,59 +676,96 @@ export function ExpansionPlanner({
             {loading && <p>Matching eligible practices…</p>}
             {d && (
               <>
-                <Metrics
-                  entries={[
+                <dl className="perfCards">
+                  {[
                     [
-                      "Reps allocated",
-                      d.items.length + " / " + settings.reps,
+                      "Reps placed",
+                      d.items.length + " / " + reps,
                       "One per city area",
                     ],
                     [
                       "New locations",
-                      fmt(d.new_sites),
-                      fmt(d.total_sites) + " total sites",
+                      "+" + fmt(d.new_sites),
+                      fmt(d.total_sites) + " with today's",
                     ],
                     [
                       "New organizations",
                       "+" + fmt(d.new_orgs),
-                      fmt(d.total_orgs) + " total groups",
+                      fmt(d.total_orgs) + " with today's",
                     ],
-                  ]}
-                />
-                <section className="opportunity">
-                  <div className="between">
-                    <h2>Commercial opportunity</h2>
-                    <small>Ranked by market score</small>
-                  </div>
-                  {d.unassigned > 0 && (
+                  ].map(([name, value, note]) => (
+                    <div key={name}>
+                      <dt>{name}</dt>
+                      <dd>{value}</dd>
+                      <small>{note}</small>
+                    </div>
+                  ))}
+                </dl>
+                {d.unassigned > 0 && (
+                  <div className="perfWarn">
+                    <TriangleAlert />
                     <p>
-                      {d.unassigned} unfilled. Widen your geography or lower the
-                      minimum.
+                      <b>{d.unassigned} without a market.</b> Widen the states
+                      or lower a minimum.
                     </p>
-                  )}
-                  <div className="scroll">
-                    <table className="planTable">
+                  </div>
+                )}
+                <section className="perfBox opportunity">
+                  <div className="perfTitle">
+                    <h2>Where they go</h2>
+                    <Info about="how markets are picked">
+                      <span className="perfExplain">
+                        <b>Score</b>
+                        {Object.entries(d.weights).map(([k, w]) => (
+                          <span key={k}>
+                            <i>{w}%</i>
+                            {metrics[k]}
+                          </span>
+                        ))}
+                      </span>
+                      <span className="perfExplain">
+                        City areas use whole ZIP areas assigned by largest
+                        Census land overlap. The score sums weighted national
+                        city-area factors. Volume and density use log scales.
+                        High-fit, multi-site and completeness shares are
+                        adjusted toward national averages for small samples.
+                      </span>
+                      <span className="perfExplain">
+                        Each CMS group-location counts once. New groups exclude
+                        organizations in existing markets and earlier picks. Fit
+                        share comparisons use the combined sites of the other
+                        recommendations.
+                      </span>
+                      <span className="perfExplain">
+                        One city per represented metro. Shared existing sites
+                        and metros are excluded. Locations with unknown metro
+                        coverage can still qualify.
+                      </span>
+                    </Info>
+                  </div>
+                  <div className="tablewrap">
+                    <table className="perfTable planTable">
                       <thead>
                         <tr>
-                          <th>City area</th>
-                          <th>Score</th>
-                          <th>Sites</th>
-                          <th>High fit</th>
-                          <th>New orgs</th>
-                          <th>Commercial trade-off</th>
+                          <th scope="col">Market</th>
+                          <th scope="col">Score</th>
+                          <th scope="col">Sites</th>
+                          <th scope="col">High fit</th>
+                          <th scope="col">New orgs</th>
                           <th aria-label="Territory" />
                         </tr>
                       </thead>
                       <tbody>
                         {d.items.map((m) => (
                           <tr key={m.key}>
-                            <td>
-                              <b>{m.label}</b>
+                            <th scope="row">
+                              {m.label}
+                              <small>{tradeOff(m, d.items)}</small>
                               {m.regional && <small>In region</small>}
                               {!m.metros.length && <small>Metro unknown</small>}
-                            </td>
+                            </th>
                             <td>
-                              <strong>{fmt(m.score, 1)}</strong>
+                              <b>{fmt(m.score, 1)}</b>
                             </td>
                             <td>{fmt(m.eligible)}</td>
                             <td title={m.high_count + " high-fit sites"}>
@@ -759,7 +774,6 @@ export function ExpansionPlanner({
                             <td title={m.orgs + " eligible organizations"}>
                               +{m.new_orgs} <small>of {m.orgs}</small>
                             </td>
-                            <td>{tradeOff(m, d.items)}</td>
                             <td>
                               <button
                                 aria-label={"Open " + m.label}
@@ -782,44 +796,24 @@ export function ExpansionPlanner({
                     verify={verify}
                   />
                 )}
-                <details className="scopeNote">
-                  <summary>Scoring and geographic assumptions</summary>
-                  <p>
-                    {Object.entries(d.weights)
-                      .map(([k, w]) => metrics[k] + " " + w + "%")
-                      .join(" · ")}
-                  </p>
-                  <p>
-                    City areas use whole ZIP areas assigned by largest Census
-                    land overlap. The score sums weighted national city-area
-                    factors. Volume and density use log scales. High-fit,
-                    multi-site and completeness shares are adjusted toward
-                    national averages for small samples.
-                  </p>
-                  <p>
-                    Each CMS group-location counts once. New groups exclude
-                    organizations in existing markets and earlier picks. Fit
-                    share comparisons use the combined sites of the other
-                    recommendations.
-                  </p>
-                  <p>
-                    One city per represented metro. Shared existing sites and
-                    metros are excluded. Locations with unknown metro coverage
-                    can still qualify.
-                  </p>
-                </details>
-                <details className="scopeNote">
-                  <summary>
-                    {d.skipped.length} markets excluded for overlap
-                  </summary>
-                  {d.skipped.map((v, i) => (
-                    <p key={i}>
-                      {v.label} · {v.sites} existing sites ·{" "}
-                      {v.shared_metros.join(", ")}
-                    </p>
-                  ))}
-                </details>
-                <HoustonScope choose={choose} />
+                <section className="perfBox scopeNotes">
+                  <details className="scopeNote">
+                    <summary>
+                      Skipped for overlap
+                      <small>
+                        {d.skipped.length} market
+                        {d.skipped.length === 1 ? "" : "s"}
+                      </small>
+                    </summary>
+                    {d.skipped.map((v, i) => (
+                      <p key={i}>
+                        <b>{v.label}</b> · {v.sites} existing sites ·{" "}
+                        {v.shared_metros.join(", ")}
+                      </p>
+                    ))}
+                  </details>
+                  <HoustonScope choose={choose} />
+                </section>
               </>
             )}
           </div>

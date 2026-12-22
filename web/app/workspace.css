@@ -63,81 +63,24 @@ aside .source {
 aside .collapseSidebar {
   color: var(--muted);
 }
-.compactHeader {
-  gap: 8px;
-}
-.compactHeader h2 {
-  font-size: 14px;
-  border: 0;
-  margin: 0;
-  padding: 0;
-  font-weight: 560;
-}
-.breadcrumb,
-.topContext,
-.planScope,
-.execution h2,
 .stateKey,
 .stateKey span {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.breadcrumb,
-.topContext {
-  color: var(--muted);
-  font-size: 13px;
-}
-.breadcrumb svg.lucide {
-  width: 14px;
-  color: var(--off);
-}
-.topContext {
-  margin-left: auto;
-  font-size: 12px;
-}
-.topContext svg.lucide {
-  width: 14px;
-}
-.textLink,
-.founder .addMarket {
+.textLink {
   color: var(--blue);
   font-weight: 500;
   font-size: 12.5px;
   padding-inline: 3px;
   gap: 5px;
 }
-.textLink:hover,
-.founder .addMarket:hover {
+.textLink:hover {
   background: var(--tint);
 }
 .textLink svg.lucide {
   width: 14px;
-}
-.researchPage {
-  flex: 1;
-  padding: 12px clamp(15px, 2vw, 36px) 36px;
-}
-.researchPage .research {
-  max-width: 1320px;
-  margin: auto;
-}
-.researchPage .jobRow,
-.researchPage .jobtitle,
-.researchPage .discoveryProgress {
-  padding-inline: 6px;
-}
-.researchPage .jobtitle h2 {
-  font-size: 21px;
-  letter-spacing: -0.6px;
-}
-.researchPage .jobRow {
-  padding-block: 15px;
-}
-.researchPage .researchBody {
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  overflow: hidden;
 }
 
 @media (min-width: 901px) {
@@ -171,9 +114,6 @@ aside .collapseSidebar {
   .topbar .marketSelect {
     min-width: 120px;
   }
-  .topbar .release {
-    display: none;
-  }
   .topbar .specialty {
     min-width: 115px;
   }
@@ -186,54 +126,6 @@ aside .collapseSidebar {
   .work .topbar .marketSelect {
     background: var(--soft);
   }
-  .work:has(.founder) .topbar,
-  .work:has(.marketWorkspace) .topbar {
-    border-color: var(--line);
-  }
-  .work:has(.marketWorkspace) .topbar .specialty {
-    margin-right: 0;
-  }
-  .marketWorkspace .explorerHeading {
-    margin-bottom: 17px;
-  }
-  .explorer:has(.marketWorkspace),
-  .work .strategy {
-    background: var(--soft);
-  }
-  .marketWorkspace .panel {
-    box-shadow: none;
-    border-radius: 9px;
-  }
-  .marketWorkspace .country {
-    background: var(--panel);
-  }
-  .marketWorkspace .rankedMarkets {
-    border: 0;
-    border-radius: 0;
-    padding-inline: 0;
-    margin-top: 24px;
-  }
-  .marketWorkspace .marketTable {
-    margin-inline: 0;
-  }
-  .marketTable td:not(:nth-child(2)),
-  .marketTable th:not(:nth-child(2)) {
-    text-align: right;
-  }
-  .marketTable td:last-child button {
-    margin-left: auto;
-  }
-  .marketWorkspace .marketTable th,
-  .marketWorkspace .marketTable td {
-    padding: 9px 12px;
-  }
-  .marketWorkspace .marketTable th:nth-child(2) {
-    border-right: 0;
-  }
-  .marketWorkspace .marketTable tr:hover td {
-    background: var(--tint);
-  }
-  .marketTable,
   .accounts {
     font-size: 13px;
   }
@@ -301,13 +193,6 @@ aside .collapseSidebar {
   .accounts td:first-child {
     padding-left: 19px;
   }
-  .workspace .tabs button.on {
-    font-weight: 600;
-  }
-  .work .strategy .rankrow {
-    padding-block: 10px;
-    font-size: 13px;
-  }
 }
 @media (min-width: 901px) and (max-width: 1150px) {
   aside {
@@ -337,85 +222,7 @@ aside .collapseSidebar {
   }
 }
 
-/* Overview and planner use the same expansion request. */
-.explorer.founder {
-  background: var(--soft);
-}
-.founderBody {
-  max-width: 1500px;
-  padding: 30px clamp(24px, 2.8vw, 48px) 48px;
-  margin: auto;
-}
-.founderHeading {
-  margin-bottom: 25px;
-  flex-wrap: wrap;
-}
-.founder h1,
-.marketWorkspace h1 {
-  font-size: 24px;
-  font-weight: 630;
-  letter-spacing: -0.85px;
-  line-height: 1.25;
-}
-.founder h2 {
-  font-weight: 605;
-  font-size: 15px;
-  letter-spacing: -0.33px;
-}
-.founder .founderHeading .rowline {
-  gap: 10px;
-}
-.founderHeading :is(.outline, .primary) {
-  font-size: 13px;
-  min-height: 35px;
-  padding: 7px 13px;
-}
-.planScope {
-  margin-top: 6px;
-  flex-wrap: wrap;
-  row-gap: 3px;
-  font-size: 13px;
-}
-.planScope span {
-  color: var(--off);
-}
-.founderMetrics {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  padding-block: 22px;
-  border-block: 1px solid var(--line);
-}
-.founderMetrics > div {
-  padding: 0 clamp(15px, 2.1vw, 34px);
-}
-.founderMetrics > div + div {
-  border-left: 1px solid var(--line);
-}
-.founderMetrics > div:first-child {
-  padding-left: 0;
-}
-.founderMetrics > div:last-child {
-  padding-right: 0;
-}
-.founderMetrics dt {
-  font-size: 13px;
-  color: var(--muted);
-  font-weight: 510;
-}
-.founderMetrics dd {
-  font-size: 29px;
-  letter-spacing: -1.05px;
-  font-weight: 605;
-  line-height: 1.27;
-  margin: 6px 0 3px;
-}
-.founderMetrics > div:last-child dd {
-  color: var(--blue);
-}
-.founderMetrics small,
-.execution p {
-  font-size: 12.5px;
-}
+/* Map key */
 .stateKey {
   justify-content: center;
   font-size: 12px;
@@ -427,245 +234,10 @@ aside .collapseSidebar {
   height: 10px;
   border-radius: 2.5px;
 }
-.founder table {
-  font-size: 13px;
-  margin: 0;
-}
-.founder :is(th, td) {
-  text-align: right;
-  padding: 9px;
-  max-width: none;
-  border-right: none;
-}
-.founder th {
-  font-weight: 500;
-  background: var(--panel);
-  color: var(--muted);
-  font-size: 12px;
-}
-.founder th:nth-child(2) {
-  left: auto;
-  z-index: 1;
-}
-.founder :is(th, td):first-child {
-  text-align: left;
-}
-.founder table button {
-  padding: 4px;
-  min-height: 27px;
-  color: var(--muted);
-}
-.founder table :is(th, td):last-child {
-  padding-inline: 4px 7px;
-  width: 35px;
-}
-.founder table tbody tr:is(:hover, .linked) {
-  background: var(--panel);
-}
-.founder table tr:hover button,
-.founder .planTable strong {
-  color: var(--blue);
-}
-.allocationGrid {
-  display: grid;
-  grid-template-columns: clamp(225px, 19vw, 270px) minmax(0, 1fr);
-  gap: clamp(24px, 2.1vw, 36px);
-  align-items: start;
-}
-.allocationMain {
-  min-width: 0;
-}
-.planControls {
-  padding: 17px 18px 19px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  gap: 15px;
-  font-size: 12.5px;
-}
-.planControls label,
-.planControls legend,
-.planControls h3 {
-  font-size: 12.5px;
-  font-weight: 520;
-  letter-spacing: 0;
-}
-.planControls .check {
-  font-weight: 420;
-}
-.planControls .planChip {
-  margin-top: 7px;
-  border: 1px solid var(--line);
-  font-size: 12px;
-  justify-content: space-between;
-  width: 100%;
-}
-.planControls .pair {
-  gap: 8px;
-  grid-template-columns: 0.75fr 1.25fr;
-  margin: 0;
-}
-.planControls .addMarket {
-  margin-top: 4px;
-  min-height: auto;
-}
-.planControls input,
-.planControls select {
-  font-size: 13px;
-}
-.allocationMain .founderMetrics {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  padding: 3px 0 16px;
-  border-top: none;
-}
-.allocationMain .founderMetrics dd {
-  font-size: 23px;
-  line-height: 1.15;
-  margin: 4px 0;
-}
-.opportunity > .between {
-  margin: 20px 0 12px;
-}
-.founder .planTable :is(th, td) {
-  font-size: 12.5px;
-  padding: 7px 9px;
-}
-.founder .planTable th {
-  font-size: 12px;
-}
-.founder .planTable :is(th, td):nth-child(6) {
-  text-align: left;
-  white-space: normal;
-  min-width: 155px;
-  padding-left: 20px;
-}
-.founder .planTable td:nth-child(6) {
-  color: var(--muted);
-}
-.founder .planTable td:first-child {
-  max-width: 170px;
-  white-space: normal;
-}
-.founder .planTable td:first-child small {
-  display: block;
-}
-.founder .planTable td:nth-child(5) {
-  font-weight: 565;
-}
-.founder .planTable td:last-child button {
-  color: var(--muted);
-}
-.execution {
-  padding: 15px 0 17px;
-}
-.execution h2 svg {
-  color: var(--muted);
-}
-.execution select {
-  font-size: 12px;
-  padding: 6px 8px;
-  max-width: 55%;
-}
-.execution p {
-  margin-top: 6px;
-}
-.execution .between {
-  flex-wrap: wrap;
-}
-.founder .scopeNote,
-.founder .panel.scopeNote {
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  border-top: 1px solid var(--line);
-  padding: 13px 0;
-  font-size: 12.5px;
-}
-.founder .scopeNote summary {
-  color: var(--muted);
-  font-weight: 500;
-}
-.founder .scopeNote summary:hover {
-  color: var(--blue);
-}
-@media (max-width: 1190px) {
-  .founder :is(th, td),
-  .founder .planTable :is(th, td) {
-    padding-inline: 6px;
-  }
-  .founderBody {
-    padding: 22px;
-  }
-  .founderMetrics > div {
-    padding-inline: 14px;
-  }
-  .founderMetrics dt {
-    font-size: 12px;
-  }
-  .allocationGrid {
-    grid-template-columns: 210px minmax(0, 1fr);
-    gap: 16px;
-  }
-  .planControls {
-    padding: 12px;
-  }
-}
-@media (max-width: 980px) {
-  .allocationGrid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .planControls {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .planControls > .between {
-    grid-column: 1/-1;
-  }
-  .founderHeading .rowline {
-    flex-wrap: wrap;
-  }
-}
 @media (max-width: 700px) {
-  .founderBody {
-    padding: 17px 12px;
-  }
-  .founderMetrics {
-    grid-template-columns: 1fr 1fr;
-    row-gap: 17px;
-  }
-  .founderMetrics > div:nth-child(3) {
-    padding-left: 0;
-    border-left: none;
-  }
-  .allocationMain .founderMetrics > div:nth-child(3) {
-    padding-inline: 10px;
-    border-left: 1px solid var(--line);
-  }
-  .founderHeading h1 {
-    font-size: 21px;
-  }
-  .founderMetrics dd {
-    font-size: 24px;
-  }
   .stateKey {
     gap: 10px;
   }
-  .planControls {
-    grid-template-columns: 1fr;
-  }
-  .breadcrumb {
-    display: none;
-  }
-  .founder .founderHeading .rowline {
-    gap: 5px;
-  }
-  .founderHeading :is(.outline, .primary) {
-    padding: 6px 9px;
-    font-size: 12px;
-  }
-}
-.topContext .marketSelect {
-  color: var(--muted);
-  font-size: 12.5px;
 }
 .accounts .locality {
   white-space: nowrap;
@@ -686,38 +258,5 @@ aside .collapseSidebar {
   .accounts th:last-child,
   .accounts td:last-child {
     padding-right: 20px;
-  }
-  .researchPage progress {
-    accent-color: var(--blue);
-  }
-  .researchPage .jobRow span {
-    line-height: 1.6;
-  }
-  .researchPage .jobRow small {
-    color: var(--muted);
-  }
-}
-@media (min-width: 981px) and (max-height: 820px) {
-  .founderBody {
-    padding-top: 22px;
-  }
-  .founder .founderHeading {
-    margin-bottom: 20px;
-  }
-  .founderMetrics {
-    padding-block: 18px;
-  }
-  .opportunity > .between {
-    margin-top: 14px;
-  }
-  .founder .planTable :is(th, td) {
-    padding-block: 6px;
-  }
-  .founder .scopeNote,
-  .founder .scopeNote.panel {
-    padding-block: 10px;
-  }
-  .founder .planControls {
-    gap: 12px;
   }
 }

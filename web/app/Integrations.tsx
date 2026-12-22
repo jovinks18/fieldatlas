@@ -9,7 +9,7 @@ import {
   Cable,
   CircleStop,
 } from "lucide-react";
-import { api, base, Dialog, ErrorLine, nice } from "./core";
+import { api, base, Dialog, ErrorLine, nice, Info } from "./core";
 export const endpoint = "/integrations/tavily";
 export const modes = ["QUICK", "STANDARD", "DEEP"] as const;
 export type Mode = (typeof modes)[number];
@@ -95,7 +95,13 @@ function Controls({
       }}
     >
       <div className="settingsHead">
-        <h2>Discovery defaults</h2>
+        <div className="perfTitle">
+          <h2>Search limits</h2>
+          <Info about="these limits">
+            All depths use basic search. Limits include retries. Budgets reset
+            at midnight UTC. Fieldatlas does not enable paid overages.
+          </Info>
+        </div>
         <button className="primary" disabled={pending}>
           Save settings
         </button>
@@ -158,10 +164,6 @@ function Controls({
           </div>
         ))}
       </details>
-      <small>
-        All modes use basic search. Limits include retries. Budgets reset at
-        midnight UTC. Fieldatlas does not enable paid overages.
-      </small>
     </form>
   );
 }
@@ -229,11 +231,9 @@ export default function Integrations({ openCrm }: { openCrm: () => void }) {
     );
   const cfg = d.config;
   return (
-    <div className="settingsPage scroll">
+    <div className="settingsPage scroll perf">
       <div className="settingsContent">
-        <div className="minor">Settings / Integrations</div>
         <h1>Integrations</h1>
-        <p>Manage account research and commercial data connections.</p>
         <section className="settingsBlock">
           <div className="settingsHead">
             <div className="rowline">
@@ -242,7 +242,7 @@ export default function Integrations({ openCrm }: { openCrm: () => void }) {
               </span>
               <div>
                 <h2>Custom CRM</h2>
-                <small>Read-only REST import · Manual sync</small>
+                <small>Read-only import, synced by hand</small>
               </div>
             </div>
             <button className="outline" onClick={openCrm}>
@@ -257,8 +257,15 @@ export default function Integrations({ openCrm }: { openCrm: () => void }) {
                 <Search />
               </span>
               <div>
-                <h2>Tavily</h2>
-                <small>Web search and practice website discovery</small>
+                <div className="perfTitle">
+                  <h2>Tavily</h2>
+                  <Info about="these controls">
+                    Testing uses the usage endpoint and costs 0 estimated search
+                    credits. Disabling keeps the key. Emergency stop cancels
+                    queued and running discovery.
+                  </Info>
+                </div>
+                <small>Finds practice websites</small>
               </div>
             </div>
             <span className={"connection " + (d.ready ? "ok" : "")}>
@@ -334,11 +341,6 @@ export default function Integrations({ openCrm }: { openCrm: () => void }) {
               {cfg.stop ? "Resume discovery" : "Emergency stop"}
             </button>
           </div>
-          <small>
-            Test connection uses the usage endpoint · 0 estimated search
-            credits. Disabling retains credentials. Emergency stop cancels
-            queued and running discovery.
-          </small>
           {d.source === "None" && (
             <div className="setupNote">
               <a
@@ -372,17 +374,26 @@ export default function Integrations({ openCrm }: { openCrm: () => void }) {
           pending={update.isPending}
         />
         <section className="settingsBlock">
-          <h2>Provider usage</h2>
-          <p>
-            Month to date · {d.reported ?? "Unknown"} reported credits · $
-            {d.usd.toFixed(3)} estimated at ${d.price} per credit · {d.cached}{" "}
-            cache hits
-          </p>
-          <small>
-            Local estimates include uncertain attempts. Plan allowance is a
-            snapshot adjusted for local reservations. Other tools may also spend
-            credits.
-          </small>
+          <div className="perfTitle">
+            <h2>Usage this month</h2>
+            <Info about="these estimates">
+              Priced at ${d.price} per credit. Local estimates include uncertain
+              attempts. The plan allowance is a snapshot adjusted for local
+              reservations. Other tools may also spend credits.
+            </Info>
+          </div>
+          <div className="settingGrid">
+            {[
+              ["Reported credits", d.reported ?? "Unknown"],
+              ["Estimated cost", "$" + d.usd.toFixed(3)],
+              ["Cache hits", d.cached],
+            ].map(([k, v]) => (
+              <div key={k}>
+                <small>{k}</small>
+                <b>{v}</b>
+              </div>
+            ))}
+          </div>
           <ErrorLine error={ledger.error} />
           {ledger.data?.length === 0 ? (
             <p>No provider requests recorded.</p>

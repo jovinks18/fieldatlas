@@ -106,13 +106,32 @@ export function Next({ site }: { site: Site }) {
     </span>
   );
 }
-export function SalesViews({
+export function SalesSwitch({
   view,
+  update,
+}: {
+  view: SalesView;
+  update: SetQuery;
+}) {
+  return (
+    <div className="perfSwitch" role="group" aria-label="Sales view">
+      {(["recommended", "all"] as const).map((v) => (
+        <button
+          key={v}
+          aria-pressed={view === v}
+          onClick={() => update({ sales: v })}
+        >
+          {v === "recommended" ? "Recommended" : "All Accounts"}
+        </button>
+      ))}
+    </div>
+  );
+}
+export function SalesViews({
   update,
   counts,
   q,
 }: {
-  view: SalesView;
   update: SetQuery;
   counts?: Record<string, number>;
   q: Query;
@@ -125,43 +144,30 @@ export function SalesViews({
     "EXCLUDED",
   ];
   return (
-    <div className="salesViews">
-      <div className="scopeSwitch" role="group" aria-label="Sales view">
-        {(["recommended", "all"] as const).map((v) => (
+    <div
+      className="readinessTotals tiles"
+      role="group"
+      aria-label="Filtered readiness counts"
+    >
+      {keys
+        .filter(
+          (k) => k !== "EXCLUDED" || q.scope === "all" || q.readiness === k,
+        )
+        .map((k) => (
           <button
-            key={v}
-            aria-pressed={view === v}
-            onClick={() => update({ sales: v })}
+            key={k}
+            aria-pressed={q.readiness === k}
+            title={
+              q.readiness === k
+                ? "Clear readiness filter"
+                : "Filter by " + statuses[k]
+            }
+            onClick={() => update({ readiness: q.readiness === k ? "" : k })}
           >
-            {v === "recommended" ? "Recommended" : "All Accounts"}
+            <Status value={k} />
+            <b>{counts ? counts[k] || 0 : "–"}</b>
           </button>
         ))}
-      </div>
-      <div
-        className="readinessTotals"
-        role="group"
-        aria-label="Filtered readiness counts"
-      >
-        {keys
-          .filter(
-            (k) => k !== "EXCLUDED" || q.scope === "all" || q.readiness === k,
-          )
-          .map((k) => (
-            <button
-              key={k}
-              aria-pressed={q.readiness === k}
-              title={
-                q.readiness === k
-                  ? "Clear readiness filter"
-                  : "Filter by " + statuses[k]
-              }
-              onClick={() => update({ readiness: q.readiness === k ? "" : k })}
-            >
-              <Status value={k} />
-              <b>{counts ? counts[k] || 0 : "–"}</b>
-            </button>
-          ))}
-      </div>
     </div>
   );
 }
@@ -175,8 +181,9 @@ export function ReadinessGroup({
   return (
     <div className="salesGroup">
       <Status value={state} />
-      <span>{count}</span>
-      {count && count > 1 ? <small>Highest fit first</small> : null}
+      <span title={count && count > 1 ? "Highest fit first" : undefined}>
+        {count}
+      </span>
     </div>
   );
 }
@@ -237,6 +244,7 @@ export function Playbook({ topic: t }: { topic: Topic }) {
   return (
     <div className="playbook">
       <div
+        className="perfSwitch"
         role="tablist"
         aria-label="Conversation playbook"
         onKeyDown={(e) => {

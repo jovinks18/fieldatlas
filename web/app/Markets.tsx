@@ -10,9 +10,8 @@ import {
   GitCompareArrows,
   X,
   ChevronRight,
-  Globe2,
 } from "lucide-react";
-import { api, Query, Dialog, ErrorLine, nice } from "./core";
+import { api, Query, Dialog, ErrorLine, Info, labels, nice } from "./core";
 
 export const home = "postal:TX:HOUSTON";
 export const levels: Query = {
@@ -22,6 +21,14 @@ export const levels: Query = {
   zip: "ZIP",
   county: "County",
   metro: "Metro",
+};
+const plurals: Query = {
+  city: "Cities",
+  state: "States",
+  metro: "Metros",
+  county: "Counties",
+  zip: "ZIPs",
+  postal: "Postal cities",
 };
 const scenarios: Query = {
   balanced: "Balanced",
@@ -127,8 +134,8 @@ function Favorite({ m }: { m: Market }) {
       }}
     >
       <Star
-        color={saved ? "#ba7506" : "currentColor"}
-        fill={saved ? "#ffcb61" : "none"}
+        color={saved ? "var(--amber)" : "currentColor"}
+        fill={saved ? "var(--amber)" : "none"}
       />
     </button>
   );
@@ -297,14 +304,8 @@ export function useRanks(
     queryFn: () => api<Ranking>("/markets?" + p),
   });
 }
-const colors = [
-  "#dbe9ff",
-  "#afcefb",
-  "#7eaef3",
-  "#4888e2",
-  "#265fbd",
-  "#19428a",
-];
+// Score steps, painted by .shade0 to .shade5 in screens.css.
+const shades = [0, 1, 2, 3, 4, 5];
 // Label the largest outline of each state. These are state labels, never practice pins.
 function labelPoint(path: string) {
   let best = 0,
@@ -367,22 +368,19 @@ export function Country({
   const min = Math.min(...values),
     max = Math.max(...values);
   return (
-    <section className="panel country">
+    <section className={"country" + (coverage ? "" : " perfBox")}>
       {!coverage && (
-        <div className="between">
-          <h2>United States</h2>
-          <span className="minor">STATE SCORES</span>
-        </div>
-      )}
-      {!coverage && (
-        <div className="mapHint">
+        <div className="perfTitle">
+          <h2>{hover ? hover.label : "United States"}</h2>
           {hover ? (
-            <>
-              <b>{hover.label}</b> · {fmt(hover.score, 1)} score ·{" "}
-              {fmt(hover.eligible)} eligible sites
-            </>
+            <span className="mapHint">
+              <b>{fmt(hover.score, 1)}</b> score · {fmt(hover.eligible)} sites
+            </span>
           ) : (
-            "Select a state to explore its city areas"
+            <Info about="this map">
+              States are shaded by score. Pick one to see its city areas.
+              Outlines are 2017 Census boundaries.
+            </Info>
           )}
         </div>
       )}
@@ -397,10 +395,9 @@ export function Country({
           if (!m) return null;
           const shade =
             m.score == null
-              ? "#edf0f4"
-              : colors[
-                  Math.round((5 * (m.score - min)) / Math.max(1, max - min))
-                ];
+              ? "shade"
+              : "shade" +
+                Math.round((5 * (m.score - min)) / Math.max(1, max - min));
           return (
             <path
               key={m.key}
@@ -410,14 +407,9 @@ export function Country({
               tabIndex={0}
               fillRule="evenodd"
               className={
-                coverage
-                  ? stateClass(s.state) +
-                    (selected === s.state ? " highlighted" : "")
-                  : undefined
+                (coverage ? stateClass(s.state) : shade) +
+                (selected === s.state ? " highlighted" : "")
               }
-              fill={shade}
-              stroke={selected === s.state ? "#08254b" : "white"}
-              strokeWidth={selected === s.state ? 4 : 1.8}
               onMouseEnter={() => {
                 focus(m);
                 coverage?.highlight(s.state);
@@ -488,15 +480,12 @@ export function Country({
           )}
         </div>
       ) : (
-        <div className="between">
-          <small>Census · 2017 boundaries</small>
-          <div className="marketLegend">
-            Lower
-            {colors.map((c) => (
-              <i key={c} style={{ background: c }} />
-            ))}
-            Higher
-          </div>
+        <div className="marketLegend">
+          Lower score
+          {shades.map((n) => (
+            <i key={n} className={"shade" + n} />
+          ))}
+          Higher
         </div>
       )}
     </section>
@@ -533,37 +522,18 @@ function Comparison({
 }) {
   const group = other ? [active, other] : [active];
   return (
-    <section className="panel marketFocus">
-      <div className="between">
-        <span className="minor">
-          {other ? "MARKET COMPARISON" : levels[active.kind].toUpperCase()}
-        </span>
-        {other ? (
-          <button onClick={clear}>
-            <X />
-            Close comparison
-          </button>
-        ) : (
-          <button className="outline" onClick={compare}>
-            <GitCompareArrows />
-            Compare
-          </button>
-        )}
-      </div>
+    <section className="perfBox marketFocus">
       <div className="focusCols">
         {group.map((m) => (
           <div key={m.key}>
-            <div className="between">
+            <div className="perfTitle">
               <h2>{label(m)}</h2>
               <Favorite m={m} />
+              {!other && <Sources group={group} meta={meta} />}
             </div>
             <div className="scoreLine">
               <strong>{fmt(m.score, 1)}</strong>
-              {m.rank ? (
-                <span>#{m.rank} nationally</span>
-              ) : (
-                <span>Unranked</span>
-              )}
+              <span>{m.rank ? "#" + m.rank + " nationally" : "Unranked"}</span>
             </div>
             <p>
               {fmt(m.eligible)} eligible sites · {fmt(m.orgs)} groups
@@ -571,72 +541,96 @@ function Comparison({
           </div>
         ))}
       </div>
-      <div className="marketFactors">
+      <dl className="marketFactors">
         {Object.entries(metrics).map(([k, v]) => (
           <div key={k}>
-            <div className="between">
-              <b>
-                {v} <small>{meta.weights[k]}%</small>
-              </b>
-              <span>{group.map((m) => raw(m, k)).join("  /  ")}</span>
-            </div>
-            <div className="focusCols">
+            <dt>{v}</dt>
+            <dd>
               {group.map((m) => (
-                <div className="meter" key={m.key}>
-                  <i
-                    style={{
-                      width:
-                        (100 * (m.points[k] || 0)) / (meta.weights[k] || 1) +
-                        "%",
-                    }}
-                  />
-                </div>
+                <span key={m.key}>
+                  <b>{raw(m, k)}</b>
+                  <span className="perfRatio">
+                    <i
+                      style={{
+                        width:
+                          (100 * (m.points[k] || 0)) / (meta.weights[k] || 1) +
+                          "%",
+                      }}
+                    />
+                  </span>
+                </span>
               ))}
-            </div>
+            </dd>
           </div>
         ))}
-      </div>
+      </dl>
       <div className="focusCols">
         {group.map((m) => (
           <button
             key={m.key}
-            className="primary"
+            className={other ? "outline" : "primary"}
             aria-label={"Open territory " + label(m)}
             onClick={() => choose(m, "territory")}
           >
             Open territory <ArrowRight />
           </button>
         ))}
+        {!other && (
+          <button className="outline" onClick={compare}>
+            <GitCompareArrows />
+            Compare
+          </button>
+        )}
       </div>
+      {other && (
+        <div className="rowline">
+          <Sources group={group} meta={meta} />
+          <button onClick={clear}>
+            <X />
+            Close comparison
+          </button>
+        </div>
+      )}
       {group.some((m) => [home, "city:4835000"].includes(m.key)) && (
         <HoustonScope choose={choose} />
       )}
-      <details>
-        <summary>Score contributions &amp; sources</summary>
-        {group.map((m) => (
-          <p key={m.key}>
-            <b>{label(m)}</b> · {fmt(m.area, 1)} mi² · {m.high_count} high fit ·{" "}
-            {m.multi} multi-site
-            <br />
-            {m.score != null
-              ? Object.keys(metrics)
-                  .map((k) => metrics[k] + " +" + fmt(m.points[k], 2))
-                  .join(" · ")
-              : "No eligible sites or comparable land denominator."}
-          </p>
-        ))}
-        <p>
-          Density is eligible sites per 100 land mi². Volume and density use log
-          scaling within geography and specialty. Density caps at the 99th
-          percentile. Shares use a {meta.prior}-site peer prior. High fit starts
-          at {meta.high}. Multi-site means two or more eligible sites in the
-          same group and market. Completeness checks phone, ZIP, suite
-          suppression and specialty.
-        </p>
-        <p>
-          {notes[active.kind]} Scores exclude outreach, evidence and map
-          coverage. They measure relative opportunity only.
-        </p>
+    </section>
+  );
+}
+
+/** How a score is built and where its inputs come from. */
+function Sources({ group, meta }: { group: Ranked[]; meta: Ranking }) {
+  return (
+    <Info about="this score">
+      {group.map((m) => (
+        <span className="perfExplain" key={m.key}>
+          <b>{label(m)}</b>
+          {fmt(m.area, 1)} mi² · {m.high_count} high fit · {m.multi} multi-site
+          {m.score == null
+            ? ". No eligible sites or comparable land denominator."
+            : Object.keys(metrics).map((k) => (
+                <span key={k}>
+                  <i>+{fmt(m.points[k], 2)}</i>
+                  {metrics[k]}, {meta.weights[k]}% of the score
+                </span>
+              ))}
+        </span>
+      ))}
+      <span className="perfExplain">
+        <b>How it is scored</b>
+        Density is eligible sites per 100 land mi². Volume and density use log
+        scaling within geography and specialty. Density caps at the 99th
+        percentile. Shares use a {meta.prior}-site peer prior. High fit starts
+        at {meta.high}. Multi-site means two or more eligible sites in the same
+        group and market. Completeness checks phone, ZIP, suite suppression and
+        specialty.
+      </span>
+      <span className="perfExplain">
+        <b>What it leaves out</b>
+        {notes[group[0].kind]} Scores exclude outreach, evidence and map
+        coverage. They measure relative opportunity only.
+      </span>
+      <span className="perfExplain">
         <a href={meta.source}>CMS {meta.release}</a> ·{" "}
         <a
           href="https://www.census.gov/geographies/reference-files/time-series/geo/relationship-files.2020.html"
@@ -645,8 +639,8 @@ function Comparison({
         >
           Census relationships
         </a>
-      </details>
-    </section>
+      </span>
+    </Info>
   );
 }
 
@@ -677,20 +671,42 @@ export function Explorer({
     update({ region: m.state || "", level: "city", market: "", compare: "" });
     warn("");
   }
+  const most = Math.max(
+    1,
+    ...(ranking.data?.items.map((m) => m.score || 0) || []),
+  );
   return (
-    <div className="explorer scroll">
-      <div className="explorerBody marketWorkspace">
-        <div className="between explorerHeading">
-          <div>
-            <h1>Market attractiveness</h1>
-          </div>
-          <div className="between">
+    <div className="explorer scroll perf">
+      <div className="perfBar">
+        <div className="perfTabs" role="group" aria-label="Ranked geography">
+          {Object.entries(plurals).map(([k, v]) => (
             <button
-              className="primary"
-              onClick={() => update({ page: "explorer", planner: "1" })}
+              key={k}
+              aria-pressed={kind === k}
+              onClick={() =>
+                update({ market: "", compare: "", level: k, region: "" })
+              }
             >
-              Expansion Planner <ArrowRight />
+              {v}
             </button>
+          ))}
+        </div>
+        <div className="perfFilters">
+          <label className={specialty === "all" ? undefined : "set"}>
+            Specialty
+            <select
+              value={specialty}
+              onChange={(e) => update({ specialty: e.target.value })}
+            >
+              {Object.entries(labels).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {k === "all" ? "All" : v}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className={scenario === "balanced" ? undefined : "set"}>
+            Scoring
             <select
               aria-label="Market scenario"
               value={scenario}
@@ -702,7 +718,26 @@ export function Explorer({
                 </option>
               ))}
             </select>
-          </div>
+          </label>
+        </div>
+      </div>
+      <div className="perfBody">
+        <div className="perfHeading">
+          <h1>
+            {!active
+              ? "Where to go next"
+              : other
+                ? label(active) + " or " + label(other) + "?"
+                : active.rank
+                  ? label(active) + " ranks #" + active.rank + " nationwide"
+                  : label(active)}
+          </h1>
+          <button
+            className="primary"
+            onClick={() => update({ page: "explorer", planner: "1" })}
+          >
+            Plan expansion <ArrowRight />
+          </button>
         </div>
         <ErrorLine error={ranking.error || selection.error || states.error} />
         <div className="exploreGrid">
@@ -721,7 +756,7 @@ export function Explorer({
               clear={() => update({ compare: "" })}
             />
           ) : (
-            <section className="panel">
+            <section className="perfBox">
               {ranking.isLoading || selection.isLoading
                 ? "Reading market data…"
                 : "No markets found in this scope."}
@@ -729,78 +764,63 @@ export function Explorer({
           )}
         </div>
         {warning && <p className="error">{warning}</p>}
-        <section className="panel rankedMarkets">
-          <div className="between">
-            <div className="rowline">
+        <section className="perfBox rankedMarkets">
+          <div className="perfTitle">
+            <h2>{region ? "Top markets in " + region.label : "Top markets"}</h2>
+            <Info about="this ranking">
+              <span className="perfExplain">{notes[kind]}</span>
+              <span className="perfExplain">
+                Shows up to {kind === "state" ? 60 : 50} markets. Search finds
+                every other one. Rank is national within each geography and
+                specialty.
+              </span>
+            </Info>
+            {region && (
               <button
-                title="Nationwide rankings"
+                className="outline"
                 onClick={() =>
                   update({ region: "", market: "", compare: "", level: kind })
                 }
               >
-                <Globe2 />
-                National
+                <X />
+                All states
               </button>
-              {region && (
-                <>
-                  <ChevronRight />
-                  <b>{region.label}</b>
-                </>
-              )}
-            </div>
-            <select
-              aria-label="Ranked geography"
-              value={kind}
-              onChange={(e) =>
-                update({
-                  market: "",
-                  compare: "",
-                  level: e.target.value,
-                  region: "",
-                })
-              }
-            >
-              {Object.entries(levels).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </select>
+            )}
           </div>
-          <p>{notes[kind]}</p>
-          <div className="marketTable">
-            <table>
+          <div className="tablewrap">
+            <table className="perfTable marketTable">
               <thead>
                 <tr>
-                  <th>US rank</th>
-                  <th>Market</th>
-                  <th>Score</th>
-                  <th>Eligible sites</th>
-                  <th>High fit</th>
-                  <th>Sites / 100 mi²</th>
-                  <th>Multi-site</th>
-                  <th>Action</th>
+                  <th scope="col">Market</th>
+                  <th scope="col">Score</th>
+                  <th scope="col">Eligible sites</th>
+                  <th scope="col">High fit</th>
+                  <th scope="col">Sites / 100 mi²</th>
+                  <th scope="col">Multi-site</th>
+                  <th aria-label="Open" />
                 </tr>
               </thead>
               <tbody>
                 {ranking.data?.items.map((m) => (
-                  <tr
-                    key={m.key}
-                    className={active?.key === m.key ? "picked" : ""}
-                  >
-                    <td>{m.rank ?? "—"}</td>
-                    <td>
+                  <tr key={m.key} className={active?.key === m.key ? "on" : ""}>
+                    <th scope="row">
                       <button
                         onClick={() => {
                           choose(m);
                           document.querySelector(".explorer")?.scrollTo(0, 0);
                         }}
                       >
+                        <span>{m.rank ?? "—"}</span>
                         {label(m)}
                       </button>
-                    </td>
+                    </th>
                     <td>
-                      <strong>{fmt(m.score, 1)}</strong>
+                      <span className="perfRatio">
+                        <i
+                          style={{ width: (100 * (m.score || 0)) / most + "%" }}
+                        />
+                      </span>
+                      <b>{fmt(m.score, 1)}</b>
                     </td>
                     <td>{fmt(m.eligible)}</td>
                     <td>{pct(m.high_count, m.eligible)}</td>
@@ -808,12 +828,20 @@ export function Explorer({
                     <td>{pct(m.multi, m.eligible)}</td>
                     <td>
                       {kind === "state" ? (
-                        <button onClick={() => drill(m)}>
-                          City areas <ChevronRight />
+                        <button
+                          title={"City areas in " + label(m)}
+                          aria-label={"City areas in " + label(m)}
+                          onClick={() => drill(m)}
+                        >
+                          <ChevronRight />
                         </button>
                       ) : (
-                        <button onClick={() => choose(m, "territory")}>
-                          Territory <ArrowRight />
+                        <button
+                          title={"Open territory " + label(m)}
+                          aria-label={"Go to territory " + label(m)}
+                          onClick={() => choose(m, "territory")}
+                        >
+                          <ArrowRight />
                         </button>
                       )}
                     </td>
@@ -822,11 +850,6 @@ export function Explorer({
               </tbody>
             </table>
           </div>
-          <small>
-            Showing up to {kind === "state" ? 60 : 50} markets. Use geographic
-            search for all locations. Rank is national within each geography and
-            specialty.
-          </small>
         </section>
       </div>
       {comparing && active && (
@@ -871,16 +894,17 @@ export function HoustonScope({ choose }: { choose: Choose }) {
   const d = result.data;
   if (!d) return <ErrorLine error={result.error} />;
   return (
-    <details className="scopeNote panel">
+    <details className="scopeNote">
       <summary>
-        Houston scope · {d.postal} postal locations / {d.city} city-area
-        locations · {d.shared} shared
+        Houston scope
+        <small>
+          {d.postal} postal · {d.city} city area · {d.shared} shared
+        </small>
       </summary>
       <p>
-        All specialties. The original territory uses the city reported by CMS.
-        National rankings assign whole ZIP areas to the Census place with the
-        most land overlap, including the possibility of an unincorporated
-        remainder. Neither measures exact city limits.
+        Postal uses the city CMS reports. City area assigns whole ZIPs by land
+        overlap, so it can include an unincorporated remainder. Neither is the
+        exact city limit. All specialties.
       </p>
       {(
         [

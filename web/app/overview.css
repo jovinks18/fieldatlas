@@ -54,7 +54,7 @@
   background: none;
   box-shadow: none;
 }
-.footprint .country svg {
+.footprint .country > svg {
   max-height: 380px;
 }
 .footprint .country path {

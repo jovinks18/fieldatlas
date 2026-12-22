@@ -12,6 +12,7 @@ import {
   labels,
   Page,
   telephone,
+  Start,
 } from "./core";
 type Job = {
   stage: string | null;
@@ -331,7 +332,9 @@ function ResearchFrame({
   children: React.ReactNode;
 }) {
   return inline ? (
-    <div className="researchPage scroll">{children}</div>
+    <div className="researchPage scroll perf">
+      <div className="perfBody">{children}</div>
+    </div>
   ) : (
     <Dialog title="Account research" close={close}>
       {children}
@@ -378,6 +381,7 @@ export function Research({
       source.facts.map((fact) => ({ source, fact })),
     );
   const item = pairs.find((p) => p.fact.id === pid) || pairs[0];
+  const waiting = jobs.reduce((sum, j) => sum + j.pending, 0);
   const show = (id: string) => {
     select(id);
     pick("");
@@ -661,10 +665,24 @@ export function Research({
         ) : (
           <>
             <div className="jobtitle">
-              <h2>Research jobs</h2>
-              <span>
-                {jobs.reduce((sum, j) => sum + j.pending, 0)} awaiting review
-              </span>
+              {inline ? (
+                <h1>
+                  {!index.data
+                    ? "Research"
+                    : waiting
+                      ? waiting +
+                        (waiting === 1 ? " finding" : " findings") +
+                        " to review"
+                      : jobs.length
+                        ? "Every finding is reviewed"
+                        : "No research yet"}
+                </h1>
+              ) : (
+                <>
+                  <h2>Research jobs</h2>
+                  <span>{waiting} awaiting review</span>
+                </>
+              )}
             </div>
             {jobs.some((j) => j.discovery_batch) && (
               <div className="discoveryProgress">
@@ -678,10 +696,11 @@ export function Research({
                 />
               </div>
             )}
-            {!jobs.length && (
-              <p className="empty">
-                Start research from a location, selection or saved list.
-              </p>
+            {index.data && !jobs.length && (
+              <Start icon={<SearchCheck />} title="Start from an account">
+                Open a location, select several, or pick a saved list. Findings
+                wait here for your review.
+              </Start>
             )}
             {jobs.map((j) => (
               <button className="jobRow" key={j.id} onClick={() => show(j.id)}>

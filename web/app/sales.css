@@ -1,8 +1,4 @@
 /* Sales queues share a filtered result set and use the workspace status colors. */
-.salesViews,
-.scopeSwitch,
-.readinessTotals,
-.salesGroup,
 .salesNext,
 .cardPlan,
 .briefTop,
@@ -11,86 +7,15 @@
 .businessLine,
 .businessLine > span,
 .guard,
-.followUp,
-.playbook [role="tablist"],
 .briefActions a {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.salesViews {
-  padding: 0 20px;
-  justify-content: space-between;
-  border-bottom: 1px solid var(--line);
-  flex: none;
-}
-.scopeSwitch {
-  gap: 21px;
-}
-.scopeSwitch button,
-.playbook [role="tab"] {
-  border-radius: 0;
-  padding: 0 1px;
-  height: 48px;
-  border-bottom: 2px solid transparent;
-  color: var(--muted);
-}
-.scopeSwitch [aria-pressed="true"],
-.playbook [aria-selected="true"] {
-  border-color: var(--blue);
-  color: var(--blue);
-  font-weight: 600;
-}
-.scopeSwitch button:hover,
-.playbook [role="tab"]:hover {
-  color: var(--blue);
-  background: none;
-}
-.readinessTotals {
-  gap: 6px;
-  overflow: auto;
-}
-.readinessTotals button {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 12px;
-}
-.readinessTotals button[aria-pressed="true"] {
-  background: var(--tint);
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-.readinessTotals b,
-.salesGroup > span + span {
-  font-size: 12px;
-  font-weight: 570;
-  color: var(--muted);
-}
-.salesResults .tabletools {
-  top: 66px;
-  right: 139px;
-}
 .salesResults .accounts .groupRow td {
   padding: 0;
   background: var(--panel);
   cursor: default;
-}
-.salesGroup {
-  background: var(--panel);
-  padding: 8px 20px;
-  gap: 9px;
-}
-.salesGroup small {
-  margin-left: auto;
-  font-size: 11.5px;
-  font-weight: 400;
-  color: var(--muted);
-}
-.salesGroup .status {
-  font-weight: 630;
-}
-.salesGroup > span + span {
-  color: var(--muted);
 }
 .salesResults .accounts .col-angle {
   white-space: normal;
@@ -112,35 +37,6 @@
   width: 14px;
   height: 14px;
   flex: none;
-}
-.territory .salesViews {
-  align-items: start;
-  flex-direction: column;
-  gap: 2px;
-  padding-bottom: 8px;
-}
-.territory .readinessTotals {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  width: 100%;
-  gap: 0 16px;
-  margin-left: -5px;
-}
-.territory .readinessTotals button {
-  justify-content: space-between;
-  padding: 3px 5px;
-  min-height: 25px;
-}
-.territory .readinessTotals .status {
-  font-size: 11.5px;
-}
-.territory .toolbar {
-  padding-block: 10px;
-  min-height: 54px;
-}
-.territory .salesGroup {
-  border-bottom: 1px solid var(--line);
-  grid-column: 1/-1;
 }
 .territory .cardPlan {
   margin-top: 8px;
@@ -168,34 +64,6 @@
   }
   .salesResults .cardtext > small {
     font-size: 12px;
-  }
-}
-@media (max-width: 1120px) {
-  .readinessTotals {
-    gap: 0;
-  }
-  .readinessTotals button {
-    padding-inline: 4px;
-  }
-  .salesViews {
-    padding-inline: 14px;
-  }
-}
-@media (max-width: 960px) {
-  .salesViews {
-    flex-direction: column;
-    align-items: start;
-    gap: 2px;
-    padding-bottom: 4px;
-  }
-  .readinessTotals {
-    max-width: 100%;
-  }
-  .salesResults .tabletools {
-    top: 100px;
-  }
-  .mapmode .salesViews {
-    display: none;
   }
 }
 dialog.drawer {
@@ -267,8 +135,7 @@ dialog.drawer {
   border-radius: 6px;
   font-size: 13px;
 }
-.guard svg,
-.followUp svg {
+.guard svg {
   flex: none;
   margin-top: 2px;
 }
@@ -292,107 +159,16 @@ dialog.drawer {
   color: var(--muted);
   line-height: 1.5;
 }
-.briefAngle {
-  display: grid;
-  grid-template-columns: 1.55fr 1fr;
-  gap: 20px;
-  margin-top: 15px;
-  padding: 14px 17px;
-  border-radius: 7px;
-  background: var(--panel);
-}
-.briefAngle > div + div {
-  border-left: 1px solid var(--line);
-  padding-left: 20px;
-}
 .salesBrief h4 {
   font-size: 12px;
   font-weight: 550;
   color: var(--muted);
   margin: 0 0 4px;
 }
-.briefAngle b {
-  font-size: 15px;
-  font-weight: 620;
-  letter-spacing: -0.2px;
-}
-.briefAngle > div:first-child b {
-  color: var(--blue);
-}
-.briefAngle p {
-  font-size: 13px;
-  margin-top: 2px;
-}
 .provisional {
   color: var(--muted);
   font-size: 12px;
   margin-top: 6px;
-}
-.playbook [role="tablist"] {
-  gap: 22px;
-  border-bottom: 1px solid var(--line);
-  overflow: auto;
-}
-.playbook [role="tab"] {
-  font-size: 13px;
-  height: 36px;
-}
-.playbook .opener {
-  color: var(--ink);
-  font-weight: 500;
-  font-size: 14px;
-  margin: 14px 0 16px;
-  padding-left: 13px;
-  border-left: 2px solid var(--fill);
-}
-.talkGrid {
-  display: grid;
-  grid-template-columns: 1.28fr 1fr;
-  gap: 22px;
-  font-size: 13px;
-}
-.talkGrid > div:last-child {
-  padding-left: 19px;
-  border-left: 1px solid var(--line);
-}
-.talkGrid h4 {
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 610;
-  margin-bottom: 6px;
-}
-.talkGrid b {
-  font-weight: 500;
-}
-.talkGrid p {
-  margin-top: 4px;
-}
-.talkGrid ol {
-  list-style: decimal;
-  margin: 0;
-  padding-left: 17px;
-  color: var(--second);
-}
-.talkGrid li {
-  margin: 0 0 5px;
-  padding-left: 3px;
-}
-.talkGrid li::marker {
-  color: var(--muted);
-}
-.followUp {
-  font-size: 13px;
-  align-items: start;
-  color: var(--second);
-  margin: 13px 0 18px;
-}
-.followUp b {
-  white-space: nowrap;
-  color: var(--ink);
-  font-weight: 600;
-}
-.followUp svg {
-  color: var(--blue);
 }
 .detail .deepDive,
 .detail .prepOnly {
@@ -422,40 +198,16 @@ dialog.drawer {
   .salesBrief h3 {
     margin-top: 13px;
   }
-  .briefAngle {
-    margin-top: 11px;
-    padding-block: 11px;
-  }
-  .playbook .opener {
-    margin-block: 11px;
-  }
   .businessLine {
     margin-block: 9px 11px;
-  }
-  .followUp {
-    margin-block: 10px;
   }
 }
 @media (max-width: 670px) {
   .drawer .detail {
     padding: 16px;
   }
-  .briefTop,
-  .followUp {
+  .briefTop {
     flex-wrap: wrap;
-  }
-  .briefAngle,
-  .talkGrid {
-    grid-template-columns: 1fr;
-    gap: 12px;
-  }
-  .briefAngle > div + div,
-  .talkGrid > div:last-child {
-    border: 0;
-    padding: 0;
-  }
-  .playbook [role="tablist"] {
-    gap: 12px;
   }
   .deepDive > summary span {
     display: none;

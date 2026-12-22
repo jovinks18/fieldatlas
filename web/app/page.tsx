@@ -64,8 +64,15 @@ import {
   Dialog,
   ErrorLine,
   Empty,
+  Start,
 } from "./core";
-import { Next, ReadinessGroup, SalesViews, suggestion } from "./Sales";
+import {
+  Next,
+  ReadinessGroup,
+  SalesSwitch,
+  SalesViews,
+  suggestion,
+} from "./Sales";
 import { AccountsTable, Strategy } from "./Workspaces";
 import { MarketSelector, Explorer, Market, home, remember } from "./Markets";
 import { Overview, ExpansionPlanner } from "./Founder";
@@ -370,15 +377,18 @@ function Workspace() {
     nav = workspaces[space],
     founder =
       page === "overview" || page === "planner" || page === "performance",
-    simpleHeader = founder || page === "research",
     explorer = page === "explorer",
+    // These screens carry their own heading; market search sits in the sidebar.
+    simpleHeader = founder || explorer || page === "research",
     territory = page === "territory",
     sales = territory || page === "accounts",
     salesView =
       q.sales === "all" || (!q.sales && q.sort) ? "all" : "recommended",
     recommended = sales && salesView === "recommended",
     verification = page === "verification",
-    list = page === "lists";
+    list = page === "lists",
+    listHome = list && !q.list_id,
+    compact = simpleHeader || listHome || page === "settings" || page === "day";
   const update: SetQuery = (v, replace = false) => {
     const next: Query = { ...q, offset: "", ...v };
     Object.keys(next).forEach((k) => {
@@ -675,13 +685,22 @@ function Workspace() {
       Filters{filterCount ? " · " + filterCount : ""}
     </button>
   );
+  const title = (
+    <>
+      <h2>
+        {total.toLocaleString()}{" "}
+        {(q.view === "organizations" ? "organization" : "location") +
+          (total === 1 ? "" : "s")}
+      </h2>
+      {sales && <SalesSwitch view={salesView} update={update} />}
+    </>
+  );
   const saveButton = (
     <button className="primary" onClick={() => show("save")}>
       <Bookmark />
       Save {selected.size}
     </button>
   );
-  const listHome = list && !q.list_id;
   const sideOpen = mobile ? " open" : "";
   const fallback = failed || !mapped.length;
   return (
@@ -801,14 +820,7 @@ function Workspace() {
         </div>
       </aside>
       <div className="work">
-        <header
-          className={
-            "topbar" +
-            (simpleHeader || page === "settings" || page === "day"
-              ? " compactHeader"
-              : "")
-          }
-        >
+        <header className={"topbar" + (compact ? " compactHeader" : "")}>
           <button
             className="hamb"
             aria-label="Open navigation"
@@ -821,16 +833,13 @@ function Workspace() {
               ? "Settings"
               : nav.find((n) => n[0] === page)?.[1]}
           </h2>
-          {!simpleHeader && page !== "settings" && page !== "day" && (
+          {!compact && (
             <>
-              <MarketSelector
-                market={q.market || (explorer ? "" : home)}
-                choose={choose}
-              />
+              <MarketSelector market={q.market || home} choose={choose} />
               <select
                 className="specialty"
                 aria-label="Specialty"
-                value={q.specialty || (explorer ? "all" : "orthopedic")}
+                value={q.specialty || "orthopedic"}
                 onChange={(e) => update({ specialty: e.target.value })}
               >
                 {Object.entries(labels)
@@ -842,7 +851,7 @@ function Workspace() {
                   ))}
               </select>
               <div className="flex-1" />
-              {!explorer && page !== "strategy" && !listHome && (
+              {page !== "strategy" && (
                 <label className="search">
                   <Search />
                   <input
@@ -856,23 +865,15 @@ function Workspace() {
                   <kbd>⌘ K</kbd>
                 </label>
               )}
-              {listHome ? (
-                <button className="primary" onClick={() => show("new")}>
-                  <Plus />
-                  New list
-                </button>
-              ) : (
-                !explorer &&
-                page !== "strategy" && (
-                  <a
-                    className="outline export"
-                    title="Export filtered CSV"
-                    href={base + "/export.csv?" + qs}
-                  >
-                    <Download />
-                    <span>Export</span>
-                  </a>
-                )
+              {page !== "strategy" && (
+                <a
+                  className="outline export"
+                  title="Export filtered CSV"
+                  href={base + "/export.csv?" + qs}
+                >
+                  <Download />
+                  <span>Export</span>
+                </a>
               )}
             </>
           )}
@@ -921,24 +922,49 @@ function Workspace() {
         ) : page === "strategy" ? (
           <Strategy q={q} update={update} open={open} />
         ) : listHome ? (
-          <div className="savedhome scroll">
-            <h1>Saved lists</h1>
-            <p>
-              Collections of practice locations. Check readiness before every
-              visit.
-            </p>
-            <ErrorLine error={lists.error} />
-            {lists.data?.map((l) => (
-              <button key={l.id} onClick={() => navigate("lists", l.id)}>
-                <Folder />
-                {l.name}
-                <small>{l.size} locations</small>
-                <ChevronRight />
-              </button>
-            ))}
-            {!lists.data?.length && (
-              <Empty message="No lists yet. Select locations in Territory or Accounts to start a list." />
-            )}
+          <div className="savedhome scroll perf">
+            <div className="perfBody">
+              <div className="perfHeading">
+                <h1>
+                  {!lists.data?.length
+                    ? "Saved lists"
+                    : lists.data.length === 1
+                      ? "1 saved list"
+                      : lists.data.length + " saved lists"}
+                </h1>
+                <button className="primary" onClick={() => show("new")}>
+                  <Plus />
+                  New list
+                </button>
+              </div>
+              <ErrorLine error={lists.error} />
+              <div className="listGrid">
+                {lists.data?.map((l) => (
+                  <button
+                    key={l.id}
+                    className="perfBox"
+                    onClick={() => navigate("lists", l.id)}
+                  >
+                    <Folder />
+                    <b>{l.name}</b>
+                    <span>
+                      {l.size} {l.size === 1 ? "location" : "locations"}
+                    </span>
+                    <ChevronRight />
+                  </button>
+                ))}
+              </div>
+              {lists.data?.length === 0 && (
+                <Start
+                  icon={<Bookmark />}
+                  title="No lists yet"
+                  action="Choose accounts"
+                  go={() => navigate("accounts")}
+                >
+                  Select locations in Accounts or My Territory, then save them.
+                </Start>
+              )}
+            </div>
           </div>
         ) : (
           <div
@@ -952,7 +978,6 @@ function Workspace() {
             <div className={sales ? "results salesResults" : "results"}>
               {sales && (
                 <SalesViews
-                  view={salesView}
                   counts={query.data?.readiness_counts}
                   update={update}
                   q={q}
@@ -975,23 +1000,35 @@ function Workspace() {
                 </label>
               )}
               {verification && (
-                <div className="tabs">
+                <div className="tabs tiles">
                   {Object.entries(statuses).map(([k, label]) => (
                     <button
                       key={k}
-                      className={level === k ? "on" : ""}
+                      aria-pressed={level === k}
                       onClick={() => update({ readiness: k })}
                     >
-                      {k === "HOLD" ? "Conflicting evidence" : label}
-                      <small>{counts.data?.[k] ?? 0}</small>
+                      <span className={"status " + k}>
+                        <i />
+                        {k === "HOLD" ? "Conflicting evidence" : label}
+                      </span>
+                      <b>{(counts.data?.[k] ?? 0).toLocaleString()}</b>
                     </button>
                   ))}
                 </div>
               )}
               {list && (
                 <div className="listtitle">
+                  <h2>{current?.name}</h2>
+                  <button className="outline" onClick={() => show("rename")}>
+                    <Pencil />
+                    Rename
+                  </button>
+                  <button className="outline" onClick={() => show("delete")}>
+                    <Trash2 />
+                    Delete
+                  </button>
                   <button
-                    className="outline"
+                    className="primary"
                     onClick={() =>
                       investigate({
                         ids: [],
@@ -1002,69 +1039,55 @@ function Workspace() {
                   >
                     Research list
                   </button>
-                  <h2>{current?.name}</h2>
-                  <button className="outline" onClick={() => show("rename")}>
-                    <Pencil />
-                    Rename
-                  </button>
-                  <button className="outline" onClick={() => show("delete")}>
-                    <Trash2 />
-                    Delete
-                  </button>
                 </div>
               )}
-              <div className="toolbar">
-                <h2>
-                  {total.toLocaleString()}{" "}
-                  {q.view === "organizations"
-                    ? total === 1
-                      ? "organization"
-                      : "organizations"
-                    : total === 1
-                      ? "location"
-                      : "locations"}
-                </h2>
-                {territory && (
-                  <button
-                    className="mobileToggle outline"
-                    disabled={fallback}
-                    onClick={() => switchMap(!mobileMap)}
-                  >
-                    {mobileMap ? "List" : "Map"}
-                  </button>
-                )}
-                {filterButton}
-                {territory && (
-                  <label className="sort">
-                    <ArrowDownWideNarrow />
-                    <select
-                      aria-label="Sort territory"
-                      value={recommended ? "recommended" : q.sort || "fit"}
-                      onChange={(e) =>
-                        update({
-                          sales:
-                            e.target.value === "recommended"
-                              ? "recommended"
-                              : "all",
-                          sort:
-                            e.target.value === "recommended"
-                              ? ""
-                              : e.target.value,
-                          direction: e.target.value === "name" ? "asc" : "desc",
-                        })
-                      }
+              {(territory || query.isLoading) && (
+                <div className="toolbar">
+                  {title}
+                  {territory && (
+                    <button
+                      className="mobileToggle outline"
+                      disabled={fallback}
+                      onClick={() => switchMap(!mobileMap)}
                     >
-                      <option value="recommended">Priority</option>
-                      <option value="fit">Fit</option>
-                      <option value="name">Name</option>
-                      <option value="confidence">Confidence</option>
-                      <option value="observed">Clinicians</option>
-                    </select>
-                  </label>
-                )}
-              </div>
+                      {mobileMap ? "List" : "Map"}
+                    </button>
+                  )}
+                  {filterButton}
+                  {territory && (
+                    <label className="sort">
+                      <ArrowDownWideNarrow />
+                      <select
+                        aria-label="Sort territory"
+                        value={recommended ? "recommended" : q.sort || "fit"}
+                        onChange={(e) =>
+                          update({
+                            sales:
+                              e.target.value === "recommended"
+                                ? "recommended"
+                                : "all",
+                            sort:
+                              e.target.value === "recommended"
+                                ? ""
+                                : e.target.value,
+                            direction:
+                              e.target.value === "name" ? "asc" : "desc",
+                          })
+                        }
+                      >
+                        <option value="recommended">Priority</option>
+                        <option value="fit">Fit</option>
+                        <option value="name">Name</option>
+                        <option value="confidence">Confidence</option>
+                        <option value="observed">Clinicians</option>
+                      </select>
+                    </label>
+                  )}
+                </div>
+              )}
               {selected.size > 0 && (
                 <div className="bulk">
+                  <b>{selected.size} selected</b>
                   {!verification && (
                     <button
                       className="outline"
@@ -1114,11 +1137,14 @@ function Workspace() {
                       {locate.isPending ? "Mapping…" : "Geocode selected"}
                     </button>
                   )}
-                  <button onClick={() => pick(new Set())}>
-                    <X />
-                    Clear selection
-                  </button>
                   {saveButton}
+                  <button
+                    title="Clear selection"
+                    aria-label="Clear selection"
+                    onClick={() => pick(new Set())}
+                  >
+                    <X />
+                  </button>
                 </div>
               )}
               <ErrorLine error={query.error || remove.error} />
@@ -1158,10 +1184,13 @@ function Workspace() {
                     </p>
                   )}
                   {!mapped.length && !!rows?.length && (
-                    <p className="error">
-                      No mapped locations in these results. Select up to 100
-                      locations to geocode.
-                    </p>
+                    <div className="perfWarn">
+                      <MapPin />
+                      <p>
+                        No mapped locations in these results. Select up to 100
+                        to geocode.
+                      </p>
+                    </div>
                   )}
                   <div className="cards scroll" ref={panel}>
                     {rows?.map((r, i) => (
@@ -1243,6 +1272,8 @@ function Workspace() {
               ) : (
                 <>
                   <AccountsTable
+                    title={title}
+                    filter={filterButton}
                     salesView={sales ? salesView : undefined}
                     counts={query.data?.readiness_counts}
                     angles={query.data?.angles}

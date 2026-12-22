@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, base, Site, ErrorLine, nice } from "./core";
+import { api, base, Site, ErrorLine, nice, Info } from "./core";
 
 type Line = { text: string; refs: string[] };
 type Finding = {
@@ -175,7 +175,7 @@ export function Intelligence({
       ))}
       {!d.risks.length && <p>Check pending findings before relying on them.</p>}
       <div className="hypotheses">
-        <h3>Workflow hypotheses</h3>
+        <h3>Workflow ideas to test</h3>
         {d.opportunities.length === 0 && (
           <p>
             Defer product fit until the location and workflow are corroborated.
@@ -229,16 +229,12 @@ export function Intelligence({
       <h3 id="findings">Consolidated findings</h3>
       <p>
         {d.raw} discovery proposals · {d.items.length} findings · {d.pending}{" "}
-        pending
+        pending. Matching is provisional.
       </p>
       {!d.raw ? (
         <small>No discovery evidence for this location.</small>
       ) : (
         <>
-          <small>
-            Matching is provisional. Expand a finding to review original
-            observations and sources.
-          </small>
           <select
             aria-label="Filter findings"
             value={filter}
@@ -365,12 +361,22 @@ export function ReasoningSettings() {
         </b>
       </div>
       <p>
-        Optional account reasoning ·{" "}
+        Optional.{" "}
         {d.allowed
           ? "Requires confirmation per account"
           : "Paid inference disabled"}
-        . Saving a key or selecting a model sends no requests. Local briefs
-        remain available.
+        .
+        <Info about="OpenAI reasoning">
+          <span className="perfExplain">
+            Saving a key or picking a model sends no requests. Local briefs keep
+            working without it.
+          </span>
+          <span className="perfExplain">
+            <b>{d.model}</b>
+            USD per million tokens, for input, cached input and output:{" "}
+            {d.rates[d.model].join(" / ")}
+          </span>
+        </Info>
       </p>
       <label>
         Reasoning model{" "}
@@ -384,10 +390,6 @@ export function ReasoningSettings() {
           ))}
         </select>
       </label>
-      <small>
-        USD per million tokens · input / cached input / output ·{" "}
-        {d.rates[d.model].join(" / ")}
-      </small>
       {d.keychain ? (
         <form
           className="rowline flex-wrap"

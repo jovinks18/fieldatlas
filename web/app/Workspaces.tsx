@@ -1,5 +1,5 @@
 import { Next, ReadinessGroup, SalesView, suggestion } from "./Sales";
-import { Fragment, useEffect, useState, useMemo } from "react";
+import { Fragment, ReactNode, useEffect, useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   ColumnDef,
@@ -24,6 +24,7 @@ import {
   Fit,
   Status,
   Empty,
+  Info,
   labels,
   Dialog,
   ErrorLine,
@@ -94,6 +95,8 @@ type TableProps = {
   open: (s: Site) => void;
   remove?: (s: Site) => void;
   verify?: boolean;
+  title: ReactNode;
+  filter: ReactNode;
 };
 export function AccountsTable({
   salesView,
@@ -108,6 +111,8 @@ export function AccountsTable({
   open,
   remove,
   verify,
+  title,
+  filter,
 }: TableProps) {
   const [show, setShow] = useState(false),
     [visible, visibility] = useState<VisibilityState>({});
@@ -186,12 +191,13 @@ export function AccountsTable({
   });
   return (
     <>
-      <div className="tabletools">
-        <div className="switch">
+      <div className="toolbar">
+        {title}
+        <div className="perfSwitch" role="group" aria-label="Count by">
           {["locations", "organizations"].map((v) => (
             <button
               key={v}
-              className={(q.view || "locations") === v ? "on" : ""}
+              aria-pressed={(q.view || "locations") === v}
               onClick={() => update({ view: v })}
             >
               {nice(v)}
@@ -202,6 +208,7 @@ export function AccountsTable({
           <Columns3 />
           Columns
         </button>
+        {filter}
       </div>
       {show && (
         <Dialog title="Visible columns" close={() => setShow(false)}>
@@ -426,8 +433,8 @@ export function Strategy({
   const sensitivity = (r: Site) =>
     Math.max(...ranks(r)) - Math.min(...ranks(r));
   const panel = (k: string, side: string) => (
-    <section className="rankbox">
-      <div className="rankhead">
+    <section className="perfBox rankbox">
+      <div className="perfTitle">
         <select
           aria-label={side + " strategy"}
           value={k}
@@ -443,7 +450,7 @@ export function Strategy({
             </option>
           ))}
         </select>
-        <small>{k === "baseline" ? "Target NPIs" : "Fit score"}</small>
+        <small>{k === "baseline" ? "Target clinicians" : "Fit score"}</small>
       </div>
       {d.rankings[k].slice(0, 10).map((r, i) => {
         const before = order(left, r),
@@ -477,7 +484,7 @@ export function Strategy({
         );
       })}
       <div className="distribution">
-        <b>Top 10 · readiness</b>
+        <h3>Readiness of these ten</h3>
         {Object.entries(statuses)
           .slice(0, 4)
           .map(([v, label]) => {
@@ -494,7 +501,14 @@ export function Strategy({
               </div>
             );
           })}
-        <b>Commercial fit · all group winners</b>
+        <h3>
+          Fit of every organization
+          {k === "baseline" && (
+            <Info about="this fit">
+              Balanced fit is shown for the original branch choices.
+            </Info>
+          )}
+        </h3>
         {["80–100", "65–79", "Below 65"].map((label, i) => {
           const n = d.rankings[k].filter((r) => {
             const score =
@@ -517,56 +531,102 @@ export function Strategy({
             </div>
           );
         })}
-        {k === "baseline" && (
-          <small>Balanced fit shown for original branch choices.</small>
-        )}
       </div>
     </section>
   );
   return (
-    <div className="strategy scroll">
-      <h1>Compare strategies</h1>
-      <p>
-        Best location per organization · {labels[t]} · Rank changes from left to
-        right
-      </p>
-      <div className="metrics">
-        {[
-          [d.common.length + " / 10", "Shared organizations"],
-          [d.jaccard?.toFixed(3) ?? "—", "Jaccard similarity"],
-          [stable.length, "Top 10 in all three fit scenarios"],
-        ].map(([n, l]) => (
-          <div key={l}>
-            <small>{l}</small>
-            <strong>{n}</strong>
+    <div className="strategy scroll perf">
+      <div className="perfBody">
+        <div className="perfHeading">
+          <div>
+            <h1>{d.common.length} of the top 10 stay when scoring changes</h1>
+            <p>
+              {methods[left]} against {methods[right]} · {labels[t]}
+            </p>
           </div>
-        ))}
-      </div>
-      <div className="pair">
-        {panel(left, "left")}
-        {panel(right, "right")}
-      </div>
-      <h2>Rank sensitivity</h2>
-      <p>
-        Positions under the three scoring assumptions. Blue dots mark consistent
-        top-ten organizations.
-      </p>
-      <div className="rankbox">
-        {[...d.rankings.fit]
-          .sort((a, b) => sensitivity(b) - sensitivity(a))
-          .map((r) => (
-            <button className="sensitivity" onClick={() => open(r)} key={r.id}>
-              <span>
-                {stable.includes(r) ? "● " : ""}
-                {nice(r.name)}
-              </span>
-              <small>
-                Balanced {order("fit", r)} · Concentration {order("focused", r)}{" "}
-                · Expansion {order("expansion", r)}
-              </small>
-              <b>Δ {sensitivity(r)}</b>
-            </button>
+        </div>
+        <dl className="perfCards three">
+          {(
+            [
+              [
+                "In both lists",
+                d.common.length + " / 10",
+                "Organizations in the top ten of both methods. Each one is represented by its best location.",
+              ],
+              [
+                "Similarity",
+                d.jaccard?.toFixed(3) ?? "—",
+                "Jaccard similarity of the two top tens. 1 means the same organizations, 0 means none in common.",
+              ],
+              [
+                "Steady picks",
+                stable.length,
+                "Organizations that stay in the top ten under all three fit scenarios.",
+              ],
+            ] as const
+          ).map(([name, value, about]) => (
+            <div key={name}>
+              <dt>
+                {name}
+                <Info about={name.toLowerCase()}>{about}</Info>
+              </dt>
+              <dd>{value}</dd>
+            </div>
           ))}
+        </dl>
+        <div className="pair">
+          {panel(left, "left")}
+          {panel(right, "right")}
+        </div>
+        <section className="perfBox">
+          <div className="perfTitle">
+            <h2>Who moves most</h2>
+            <Info about="rank changes">
+              Each organization&apos;s position under the three fit scenarios. A
+              blue dot marks the ones that stay in the top ten throughout.
+            </Info>
+          </div>
+          <div className="tablewrap">
+            <table className="perfTable moveTable">
+              <thead>
+                <tr>
+                  <th scope="col">Organization</th>
+                  <th scope="col">Balanced</th>
+                  <th scope="col">Concentration</th>
+                  <th scope="col">Expansion</th>
+                  <th scope="col">Places moved</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...d.rankings.fit]
+                  .sort((a, b) => sensitivity(b) - sensitivity(a))
+                  .map((r) => (
+                    <tr key={r.id}>
+                      <th scope="row">
+                        <button onClick={() => open(r)}>
+                          <i
+                            className={
+                              stable.includes(r) ? "perfDot blue" : "perfDot no"
+                            }
+                          />
+                          {nice(r.name)}
+                          {stable.includes(r) && (
+                            <span className="srOnly">, steady pick</span>
+                          )}
+                        </button>
+                      </th>
+                      {ranks(r).map((n, i) => (
+                        <td key={i}>{n}</td>
+                      ))}
+                      <td>
+                        <b>{sensitivity(r)}</b>
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
       </div>
     </div>
   );

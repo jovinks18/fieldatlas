@@ -1,0 +1,1226 @@
+/* Screens built on the boxes, tables and info buttons in performance.css. */
+:root {
+  --shade0: #232a40;
+  --shade1: #2b3a63;
+  --shade2: #365092;
+  --shade3: #4a70c8;
+  --shade4: #7397ee;
+  --shade5: #aec5fb;
+}
+[data-theme="light"] {
+  --shade0: #dbe9ff;
+  --shade1: #afcefb;
+  --shade2: #7eaef3;
+  --shade3: #4888e2;
+  --shade4: #265fbd;
+  --shade5: #19428a;
+}
+.perf .perfTitle > :is(.outline, select) {
+  min-height: 32px;
+  margin-left: auto;
+}
+.perf select {
+  font-size: 13px;
+}
+/* The first column names the row, the last one opens it. */
+.marketTable tbody th button {
+  gap: 0;
+  min-height: 32px;
+  padding: 0;
+  font-weight: 600;
+  text-align: left;
+}
+.marketTable tbody th button:hover {
+  background: none;
+  color: var(--blue);
+}
+.marketTable tbody th span {
+  min-width: 34px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.marketTable .perfRatio {
+  display: inline-block;
+  margin-right: 10px;
+  vertical-align: middle;
+}
+:is(.marketTable, .planTable) :is(th, td):last-child {
+  width: 40px;
+  padding-inline: 0 8px;
+}
+.perfTable tr.on > * {
+  background: var(--on);
+}
+.rankedMarkets .tablewrap {
+  max-height: 560px;
+}
+.rankedMarkets thead th {
+  position: sticky;
+  top: 0;
+  background: var(--soft);
+}
+/* Markets */
+.exploreGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(340px, 1fr);
+  gap: 14px;
+}
+.perfBody .exploreGrid > section {
+  margin: 0;
+}
+.country {
+  display: flex;
+  flex-direction: column;
+}
+.country > svg {
+  flex: 1 1 0;
+  width: 100%;
+  height: auto;
+  min-height: 190px;
+  max-height: 430px;
+  margin: 10px auto;
+}
+.country > svg path {
+  cursor: pointer;
+  stroke: var(--soft);
+  stroke-width: 2;
+  outline: none;
+  transition: filter 0.1s;
+}
+.country > svg path:is(.highlighted, :hover, :focus-visible) {
+  filter: brightness(1.35);
+}
+[data-theme="light"]
+  .country
+  > svg
+  path:is(.highlighted, :hover, :focus-visible) {
+  filter: brightness(0.75);
+}
+.country > svg path.highlighted {
+  stroke: var(--ink);
+  stroke-width: 3;
+}
+.shade {
+  fill: var(--rail);
+}
+.shade0 {
+  fill: var(--shade0);
+  background: var(--shade0);
+}
+.shade1 {
+  fill: var(--shade1);
+  background: var(--shade1);
+}
+.shade2 {
+  fill: var(--shade2);
+  background: var(--shade2);
+}
+.shade3 {
+  fill: var(--shade3);
+  background: var(--shade3);
+}
+.shade4 {
+  fill: var(--shade4);
+  background: var(--shade4);
+}
+.shade5 {
+  fill: var(--shade5);
+  background: var(--shade5);
+}
+.mapHint {
+  margin-left: auto;
+  color: var(--second);
+  font-size: 13px;
+}
+.marketLegend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.marketLegend i {
+  width: 24px;
+  height: 8px;
+  border-radius: 2px;
+}
+.marketLegend i:first-of-type {
+  margin-left: 7px;
+}
+.marketLegend i:last-of-type {
+  margin-right: 7px;
+}
+.marketFocus {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.focusCols {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.focusCols > div {
+  min-width: 0;
+}
+.focusCols > button {
+  min-height: 38px;
+}
+.marketFocus h2 {
+  overflow-wrap: anywhere;
+}
+.marketFocus .perfTitle > button {
+  margin-left: auto;
+  padding: 0 6px;
+}
+.scoreLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 0 8px;
+}
+.scoreLine strong {
+  font-family: var(--font-heading), sans-serif;
+  font-size: 48px;
+  letter-spacing: -1.4px;
+  line-height: 1;
+}
+.scoreLine span {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--on);
+  color: var(--blue);
+  font-size: 12.5px;
+}
+.marketFactors > div {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+.marketFactors dt {
+  color: var(--second);
+  font-size: 13px;
+}
+.marketFactors dd {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.marketFactors dd > span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.marketFactors dd b {
+  min-width: 48px;
+}
+.marketFactors .perfRatio {
+  height: 6px;
+}
+/* Expansion Planner */
+.allocationGrid {
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+}
+.allocationMain {
+  min-width: 0;
+}
+.allocationMain .perfCards {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.perfBody section.planControls {
+  margin: 0;
+}
+.planControls {
+  gap: 18px;
+  font-size: 13px;
+}
+.planControls :is(label, legend, h3) {
+  font-size: 13px;
+  font-weight: 500;
+}
+.planControls .check {
+  color: var(--second);
+  font-weight: 400;
+}
+.planControls .planChip {
+  justify-content: space-between;
+  width: 100%;
+  margin-top: 8px;
+  padding-inline: 12px;
+  border-radius: 999px;
+  background: var(--on);
+  color: var(--blue);
+  font-size: 13px;
+}
+.addMarket {
+  justify-content: flex-start;
+  padding-left: 0;
+  color: var(--blue);
+}
+.planTable th small {
+  display: block;
+  max-width: 340px;
+  margin-top: 2px;
+  color: var(--second);
+  font-weight: 400;
+  white-space: normal;
+}
+.readyLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 26px;
+  margin-top: 12px;
+  font-size: 13px;
+}
+.readyLine b {
+  margin-right: 4px;
+  font-family: var(--font-heading), sans-serif;
+  font-size: 24px;
+}
+.readyLine button {
+  margin-left: auto;
+}
+.scopeNote summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.scopeNote summary small {
+  float: right;
+}
+.scopeNote :is(p, .between) {
+  margin: 12px 0;
+}
+.scopeNotes > .scopeNote + .scopeNote {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.marketFocus .scopeNote {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 1180px) {
+  .exploreGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .country > svg {
+    flex: none;
+    max-height: 340px;
+  }
+  .allocationGrid {
+    grid-template-columns: 230px minmax(0, 1fr);
+  }
+}
+@media (max-width: 980px) {
+  .allocationGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 700px) {
+  .perfTabs {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .marketTable .perfRatio {
+    display: none;
+  }
+  .allocationMain .perfCards {
+    grid-template-columns: 1fr 1fr;
+  }
+  .scopeNote summary small {
+    float: none;
+    display: block;
+  }
+}
+/* Shared page frame */
+:is(.explorer, .strategy, .savedhome, .researchPage) {
+  flex: 1;
+  min-height: 0;
+}
+.compactHeader {
+  gap: 8px;
+}
+.compactHeader h2 {
+  padding: 0;
+  border: 0;
+}
+.perfCards.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.setupPlan .pair,
+.stopSetup .pair {
+  gap: 8px;
+  margin-top: 5px;
+}
+.perfBody .pair > section {
+  margin-top: 14px;
+}
+.startBox {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding-block: 64px;
+  text-align: center;
+}
+.startBox > svg.lucide {
+  width: 28px;
+  height: 28px;
+  margin-bottom: 6px;
+  color: var(--blue);
+}
+.startBox .primary {
+  margin-top: 12px;
+}
+.difference {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.marketFocus .difference {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+/* Strategy */
+.rankbox .perfTitle {
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.perf .rankbox .perfTitle > select {
+  margin-left: 0;
+  font-weight: 600;
+}
+.rankrow {
+  width: 100%;
+  min-height: 42px;
+  gap: 14px;
+  padding: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  font-size: 14px;
+  text-align: left;
+}
+.rankrow:hover {
+  background: none;
+  color: var(--blue);
+}
+.rankrow span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rankrow > small:first-child {
+  width: 18px;
+}
+.rankrow b {
+  width: 46px;
+  text-align: right;
+}
+.up {
+  color: var(--green);
+}
+.down {
+  color: var(--red);
+}
+.distribution h3 {
+  display: flex;
+  align-items: center;
+  margin: 20px 0 8px;
+}
+.distribution > div {
+  display: grid;
+  grid-template-columns: 125px minmax(0, 1fr) 30px;
+  align-items: center;
+  gap: 12px;
+  margin: 9px 0;
+  text-align: right;
+}
+.distribution small {
+  text-align: left;
+}
+.distribution div > span:not(.perfInfo) {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--rail);
+  overflow: hidden;
+}
+.distribution i {
+  display: block;
+  height: 100%;
+  background: var(--fill);
+}
+.moveTable th button {
+  gap: 10px;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.moveTable th button:hover {
+  background: none;
+  color: var(--blue);
+}
+.perfDot.no {
+  background: none;
+}
+/* Saved lists */
+.listGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px;
+}
+.listGrid > button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  text-align: left;
+}
+.listGrid > button:hover {
+  border-color: var(--edge);
+}
+.listGrid svg:first-child {
+  grid-column: 1/-1;
+  width: 20px;
+  height: 20px;
+  margin-bottom: 14px;
+  color: var(--blue);
+}
+.listGrid b {
+  overflow: hidden;
+  font-size: 16px;
+  text-overflow: ellipsis;
+}
+.listGrid svg:last-child {
+  grid-area: 2/2/4/3;
+  align-self: center;
+  color: var(--muted);
+}
+.listGrid span {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+/* My Day */
+:is(.planGrid, .itinerary) {
+  display: grid;
+  align-items: start;
+  gap: 14px;
+}
+.planGrid {
+  grid-template-columns: 290px minmax(0, 1fr);
+}
+.itinerary {
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 36%);
+  margin-top: 14px;
+}
+.itinerary > *,
+.planGrid > section,
+.itinerary > section,
+.itinerary > div > section:first-child {
+  min-width: 0;
+  margin-top: 0;
+}
+.perfBody .planGrid > section,
+.perfBody .itinerary > section,
+.perfBody .itinerary > div > section:first-child {
+  margin-top: 0;
+}
+.setupPlan {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  min-width: 0;
+}
+.setupPlan label:not(.check),
+.stopSetup label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 500;
+}
+.setupPlan :is(input:not([type="checkbox"]), select),
+.stopSetup input {
+  width: 100%;
+  min-width: 0;
+}
+.setupPlan .check {
+  margin-top: 8px;
+}
+.stopSetup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 76px 240px auto;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.perfTitle + .stopSetup {
+  border-top: 0;
+}
+.stopSetup:last-child {
+  padding-bottom: 0;
+}
+.stopSetup > div:first-child b {
+  font-size: 15px;
+}
+.stopSetup .status {
+  margin-top: 6px;
+}
+.dayMap {
+  height: clamp(310px, 43vh, 550px);
+  margin: 12px 0 10px;
+  border-radius: 12px;
+}
+.dayMap .dayPin,
+.stopNumber {
+  border-radius: 999px;
+  background: #2862dc;
+  color: #fff;
+  font-weight: 600;
+}
+.dayMap .dayPin {
+  min-width: 31px;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 4px #0006;
+}
+.visit {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 12px;
+  margin-inline: -10px;
+  padding: 14px 10px;
+  border-top: 1px solid var(--line);
+}
+.perfTitle + .visit {
+  border-top: 0;
+}
+.stopNumber {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  font-size: 13px;
+}
+.visit .between b {
+  font-size: 16px;
+}
+.visit .dayName {
+  justify-content: flex-start;
+  min-height: 0;
+  padding: 4px 0 2px;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  white-space: normal;
+}
+.visit .dayName:hover {
+  background: none;
+  color: var(--blue);
+}
+.visit .between:last-child {
+  margin-top: 6px;
+}
+.selectedVisit {
+  border-radius: 12px;
+  background: var(--on);
+}
+/* Dark tiles come from the light style, turned over. Pins sit outside the canvas. */
+:root:not([data-theme="light"]) .maplibregl-canvas {
+  filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9);
+}
+/* Accounts, territory, lists and verification */
+.topbar h2 {
+  padding-right: 6px;
+  border: 0;
+  font-family: var(--font-heading), sans-serif;
+  font-size: 20px;
+}
+.work .topbar {
+  border: 0;
+}
+.work .topbar :is(.marketSelect, .specialty, .search) {
+  height: 34px;
+  border-color: var(--edge);
+  border-radius: 999px;
+  background: var(--field);
+  color: var(--second);
+}
+.work .topbar .specialty {
+  padding-inline: 10px;
+}
+.topbar .search input {
+  background: none;
+}
+.tiles button > span {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+}
+.tiles {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.tabs,
+.readinessTotals {
+  flex: none;
+  padding: 4px 20px 0;
+}
+.tiles button {
+  display: grid;
+  justify-content: start;
+  justify-items: start;
+  gap: 4px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--soft);
+  text-align: left;
+}
+.tiles button:hover {
+  border-color: var(--edge);
+}
+.tiles b {
+  color: var(--ink);
+  font-family: var(--font-heading), sans-serif;
+  font-size: 26px;
+  letter-spacing: -0.5px;
+  line-height: 1.1;
+}
+.tiles [aria-pressed="true"],
+.tiles [aria-pressed="true"]:hover {
+  border-color: var(--fill);
+  background: var(--on);
+}
+.toolbar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 20px 12px;
+}
+.toolbar h2 {
+  margin-right: auto;
+  font-family: var(--font-heading), sans-serif;
+  font-size: 18px;
+}
+.listtitle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 20px 0;
+}
+.listtitle h2 {
+  flex: 1;
+  min-width: 140px;
+  font-family: var(--font-heading), sans-serif;
+  font-size: 26px;
+  letter-spacing: -0.5px;
+}
+.listtitle button {
+  flex: none;
+  height: 34px;
+}
+.results > .tablewrap {
+  flex: 0 1 auto;
+  margin: 0 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--soft);
+}
+.results > .pager {
+  margin-top: auto;
+  border: 0;
+}
+.work .accounts th {
+  background: var(--soft);
+}
+.accounts tbody tr:last-child td {
+  border-bottom: 0;
+}
+.accounts tbody tr:hover > td {
+  background: var(--row);
+}
+.accounts tbody tr.chosen > td {
+  background: var(--on);
+}
+.accounts :is(th:nth-child(2), td.col-name) {
+  border-right: 0;
+}
+.salesResults .accounts .groupRow:hover td,
+.salesResults .accounts .groupRow td {
+  background: var(--soft);
+}
+.salesGroup {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 16px 20px 8px;
+}
+.salesGroup .status {
+  font-size: 14px;
+  font-weight: 600;
+}
+.salesGroup > span + span {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--track);
+  color: var(--second);
+  font-size: 12px;
+}
+/* The selection bar floats, so the rows stay where they are. */
+.bulk {
+  position: absolute;
+  z-index: 6;
+  bottom: 18px;
+  left: 50%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: max-content;
+  max-width: calc(100% - 28px);
+  padding: 8px 8px 8px 18px;
+  border: 1px solid var(--edge);
+  border-radius: 24px;
+  background: var(--tile);
+  box-shadow: 0 16px 40px #0006;
+  transform: translateX(-50%);
+}
+.bulk > b {
+  margin-right: 8px;
+}
+.results:has(.bulk) :is(.cards, .tablewrap) {
+  scroll-padding-bottom: 80px;
+}
+.results:has(.bulk) .cards {
+  padding-bottom: 130px;
+}
+/* Territory */
+.territory .readinessTotals {
+  grid-auto-flow: row;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.territory .tiles button {
+  display: flex;
+  justify-content: space-between;
+  padding: 7px 12px;
+}
+.territory .tiles b {
+  font-size: 18px;
+}
+.territory .toolbar .perfSwitch {
+  order: 1;
+}
+.territory .toolbar {
+  padding-bottom: 6px;
+}
+.sublabel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 20px 8px;
+  color: var(--muted);
+}
+.sublabel label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sublabel button {
+  min-height: 26px;
+  color: var(--blue);
+  font-size: 12.5px;
+}
+.results > .perfWarn {
+  display: flex;
+  gap: 10px;
+  margin: 0 20px 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--warn);
+  color: var(--warntext);
+}
+.cards {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: 10px;
+  min-height: 0;
+  padding: 2px 20px 20px;
+}
+.territory .salesGroup {
+  grid-column: 1/-1;
+  padding: 10px 2px 0;
+}
+.cards .card {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--soft);
+}
+.cards .card:is(:hover, .hover) {
+  border-color: var(--edge);
+  background: var(--row);
+}
+.cards .card:is(.chosen, .chosen.hover, .chosen:hover) {
+  border-color: var(--fill);
+  background: var(--on);
+  box-shadow: none;
+}
+.cards > .empty {
+  grid-column: 1/-1;
+}
+.territory.fallback .cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
+}
+.territory:not(.fallback) .results {
+  border: 0;
+}
+.mapwrap {
+  background: var(--track);
+}
+@media (min-width: 901px) {
+  .territory .mapwrap {
+    margin: 4px 14px 14px 0;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+  }
+}
+/* Research */
+.perf .research :is(.jobRow, .discoveryProgress, .researchBody),
+.research .researchBox {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--soft);
+}
+.perf .research .jobRow {
+  margin-top: 10px;
+  padding: 16px 20px;
+}
+.perf .research .jobRow:hover {
+  border-color: var(--edge);
+}
+.perf .research .jobRow strong {
+  font-size: 15px;
+}
+.perf .research .jobtitle {
+  padding: 0 0 18px;
+  border: 0;
+}
+.perf .research .researchBody {
+  overflow: hidden;
+}
+.perf .research .discoveryProgress {
+  margin-bottom: 14px;
+}
+.research .researchBox {
+  border-color: transparent;
+  background: var(--on);
+}
+/* Account drawer */
+.drawer .salesBrief h1 {
+  margin-top: 10px;
+  font-family: var(--font-heading), sans-serif;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.6px;
+  line-height: 1.15;
+}
+.drawer .guard {
+  padding: 12px 16px;
+  border-radius: 12px;
+}
+.briefAngle {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.briefAngle .why {
+  grid-column: 1/-1;
+}
+.briefAngle b {
+  font-family: var(--font-heading), sans-serif;
+  font-size: 18px;
+  letter-spacing: -0.2px;
+}
+.salesBrief .why p {
+  color: var(--ink);
+  font-size: 15px;
+}
+.salesBrief > section {
+  margin-top: 12px;
+}
+.salesBrief section > h3 {
+  margin: 0 0 12px;
+  font-size: 16px;
+}
+.playbook .perfSwitch {
+  width: fit-content;
+  max-width: 100%;
+  overflow: auto;
+}
+.playbook .perfSwitch [aria-selected="true"] {
+  background: var(--tile);
+  box-shadow: var(--lift);
+  color: var(--ink);
+  font-weight: 500;
+}
+.playbook .opener {
+  margin: 18px 0;
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+.talkGrid {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 24px;
+}
+.talkGrid ol {
+  padding-left: 18px;
+  list-style: decimal;
+}
+.talkGrid li::marker {
+  color: var(--muted);
+}
+.followUp {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--on);
+  color: var(--second);
+}
+.followUp b {
+  color: var(--ink);
+  white-space: nowrap;
+}
+.followUp svg {
+  margin-top: 2px;
+  color: var(--blue);
+}
+.detail .prepOnly {
+  margin-top: 12px;
+  padding: 0 22px;
+}
+.prepOnly[open] {
+  padding-bottom: 20px;
+}
+.prepOnly > p {
+  margin-bottom: 14px;
+}
+.detail .deepDive > section {
+  margin-top: 12px;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--soft);
+}
+.deepDive section > h3 {
+  align-items: center;
+  margin: 0 0 10px;
+  font-size: 16px;
+}
+.deepDive h3 > span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.detail .component {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 90px 70px;
+  align-items: center;
+}
+.component > span:last-child {
+  text-align: right;
+}
+.component .perfRatio {
+  height: 6px;
+}
+.detail :is(.component, .evidence, .branch):last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.detail .hypotheses {
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: var(--track);
+}
+.intelligence h3 {
+  margin-top: 20px;
+}
+/* Settings */
+.settingsPage.perf {
+  background: var(--panel);
+}
+.perf .settingsBlock {
+  padding: 22px 24px;
+  border-radius: 16px;
+}
+.settingGrid b {
+  font-size: 15px;
+}
+.settingsPage .settingMark {
+  border-radius: 12px;
+  background: var(--on);
+}
+.settingsPage .setupNote {
+  border-radius: 12px;
+}
+.settingsPage :is(.setupNote, .connection) {
+  background: var(--track);
+}
+.settingsPage .connection {
+  border-radius: 999px;
+}
+.settingsPage .connection.ok {
+  background: var(--goodbg);
+}
+.crmTabs {
+  width: fit-content;
+  margin-top: 16px;
+}
+.perf .crmField:first-child {
+  background: none;
+}
+@media (max-width: 1180px) {
+  :is(.itinerary, .planGrid) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 900px) {
+  .mapmode:not(.fallback) :is(.cards, .sublabel, .readinessTotals) {
+    display: none;
+  }
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .setupPlan .pair,
+  .stopSetup .pair {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 700px) {
+  .topbar h2 {
+    font-size: 17px;
+  }
+  .perfCards.three {
+    grid-template-columns: 1fr 1fr;
+  }
+  .tabs {
+    display: none;
+  }
+  .readinessTotals,
+  .listtitle,
+  .sublabel {
+    padding-inline: 14px;
+  }
+  .toolbar {
+    padding: 14px 14px 10px;
+  }
+  .cards {
+    padding-inline: 14px;
+  }
+  .results > .tablewrap {
+    margin-inline: 14px;
+  }
+  .readinessTotals {
+    grid-auto-flow: row;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .tiles button {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 12px;
+  }
+  .tiles b {
+    font-size: 18px;
+  }
+  .stopSetup {
+    grid-template-columns: minmax(0, 1fr) 70px;
+  }
+  .briefAngle,
+  .talkGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .difference {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
+/* Dialogs */
+dialog.modal {
+  border: 1px solid var(--edge);
+  border-radius: 18px;
+}
+:root dialog.modal article > header h2 {
+  color: var(--ink);
+  font-family: var(--font-heading), sans-serif;
+  font-size: 18px;
+}
+dialog.modal article > header {
+  padding: 16px 22px 12px;
+  border: 0;
+}
+.dialogbody > .rowline {
+  justify-content: space-between;
+}
+.legend .clusterkey {
+  background: #184fbf;
+}
+@media (max-width: 670px) {
+  .topbar h2 {
+    flex: 1 1 calc(100% - 120px);
+  }
+  .topbar .export {
+    order: 1;
+  }
+  :root .topbar :is(.marketSelect, .specialty) {
+    flex: 1 1 40%;
+    order: 2;
+    min-width: 0;
+    max-width: none;
+    margin: 0;
+  }
+  :root .topbar .specialty {
+    order: 3;
+  }
+  .topbar .search {
+    flex-basis: 100%;
+  }
+  .listtitle h2 {
+    flex-basis: 100%;
+  }
+}
+progress {
+  accent-color: var(--fill);
+}

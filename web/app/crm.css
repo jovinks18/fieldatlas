@@ -29,7 +29,6 @@
   padding: 20px 22px;
 }
 .crmHealth,
-.crmTabs,
 .crm .settingsHead small.rowline,
 .crmNotice,
 .crm p.crmPrivacy,
@@ -51,27 +50,6 @@
 }
 .crmHealth .ok {
   background: var(--green);
-}
-.crmTabs {
-  margin-top: 14px;
-  border-bottom: 1px solid var(--line);
-  gap: 23px;
-}
-.crmTabs button {
-  border-radius: 0;
-  border-bottom: 2px solid transparent;
-  padding: 9px 1px;
-  font-weight: 510;
-  color: var(--muted);
-}
-.crmTabs [aria-pressed="true"] {
-  color: var(--blue);
-  border-color: var(--blue);
-  font-weight: 600;
-}
-.crmTabs button:hover {
-  color: var(--blue);
-  background: none;
 }
 .crm .settingGrid {
   gap: 14px 18px;
@@ -204,9 +182,6 @@
   .crm .crmRun {
     grid-template-columns: 1fr 1fr;
   }
-  .crmTabs {
-    gap: 12px;
-  }
   .crmField label {
     flex-wrap: wrap;
   }
@@ -218,9 +193,6 @@
   }
   .crm > .textLink {
     margin-bottom: 2px;
-  }
-  .crmTabs {
-    margin-top: 6px;
   }
   .crm .settingsBlock {
     gap: 12px;

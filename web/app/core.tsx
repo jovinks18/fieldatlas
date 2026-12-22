@@ -190,6 +190,33 @@ export function Info({
     </span>
   );
 }
+/** An empty screen: what belongs here and the one step that fills it. */
+export function Start({
+  icon,
+  title,
+  action,
+  go,
+  children,
+}: {
+  icon: ReactNode;
+  title: string;
+  action?: string;
+  go?: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <section className="perfBox startBox">
+      {icon}
+      <h2>{title}</h2>
+      <p>{children}</p>
+      {action && (
+        <button className="primary" onClick={go}>
+          {action}
+        </button>
+      )}
+    </section>
+  );
+}
 export function Empty({ message }: { message: string }) {
   return <div className="empty">{message}</div>;
 }

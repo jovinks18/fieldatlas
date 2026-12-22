@@ -27,6 +27,7 @@ import {
   telephone,
   labels,
   number,
+  Info,
 } from "./core";
 
 type Evidence = {
@@ -173,8 +174,8 @@ function Verification({
         </label>
       </div>
       <p>
-        Record only what the source establishes. A published address alone does
-        not confirm vendor access.
+        Record only what the source shows. A published address does not confirm
+        vendor access.
       </p>
       {Object.entries(checks).map(([k, v]) => (
         <div key={k}>
@@ -465,14 +466,14 @@ function SalesBrief({
         <TriangleAlert />
         <div>{warning(r, d, b)}</div>
       </div>
-      <div className="why">
-        <h3>Why this practice</h3>
-        <p>
-          {why} {context}
-        </p>
-      </div>
       <div className="briefAngle">
-        <div>
+        <div className="perfBox why">
+          <h4>Why this practice</h4>
+          <p>
+            {why} {context}
+          </p>
+        </div>
+        <div className="perfBox">
           <h4>
             {hold
               ? "Sales angle"
@@ -482,19 +483,13 @@ function SalesBrief({
           </h4>
           <b>{hold ? "Defer outreach" : topic.product}</b>
           <p>
-            {hold
-              ? "Resolve eligibility and branch identity before discussing a product."
-              : angle}
+            {hold ? "Resolve eligibility and branch identity first." : angle}
           </p>
         </div>
-        <div>
+        <div className="perfBox">
           <h4>Suggested buyer</h4>
           <b>{hold ? "Unknown" : topic.buyer}</b>
-          <p>
-            {hold
-              ? "Verify the office first."
-              : "Confirm who owns the process."}
-          </p>
+          <p>{hold ? "Verify the office first." : "Confirm who owns this."}</p>
         </div>
       </div>
       {hint && (
@@ -518,12 +513,12 @@ function SalesBrief({
         <p>Research unavailable. Use general questions only.</p>
       )}
       {allowed ? (
-        <>
+        <section className="perfBox">
           <h3>Conversation playbook</h3>
           {play}
-        </>
+        </section>
       ) : (
-        <details className="prepOnly">
+        <details className="perfBox prepOnly">
           <summary>Conversation playbook · For preparation only</summary>
           <p>Wait for clearance before using these questions.</p>
           {play}
@@ -582,7 +577,7 @@ export function AccountDetail({
             />
             <details ref={deep} className="deepDive">
               <summary>
-                Deep dive <span>Scoring, research and verification</span>
+                Deep dive <span>Scores, research and evidence</span>
               </summary>
               <div className="rowline flex-wrap">
                 <button className="outline" onClick={() => edit(true)}>
@@ -596,10 +591,9 @@ export function AccountDetail({
               <p>{r.action}</p>
               <Intelligence brief={brief} key={r.id + r.specialty} />
               <History site={r.id} research={research} />
-              <h3>Observed facts</h3>
               {d.account.review_guidance.length > 0 && (
-                <section className="researchBox">
-                  <b>Branch checks</b>
+                <section>
+                  <h3>Branch checks</h3>
                   {d.account.reported_phones && (
                     <p>
                       CMS ·{" "}
@@ -614,28 +608,44 @@ export function AccountDetail({
                   ))}
                 </section>
               )}
-              <p>
-                {r.target_count} of {r.observed} clinicians · {r.branches}{" "}
-                postal city sites · {d.account.num_org_mem || "Unknown"} group
-                members
-              </p>
-              <p>{d.account.specialty_mix}</p>
+              <section>
+                <h3>Observed facts</h3>
+                <p>
+                  {r.target_count} of {r.observed} clinicians · {r.branches}{" "}
+                  postal city sites · {d.account.num_org_mem || "Unknown"} group
+                  members
+                </p>
+                <p>{d.account.specialty_mix}</p>
 
-              <p>
-                {r.status === "MATCHED" ? (
-                  <>
-                    Census street match · {d.geo.match_type}
-                    <br />
-                    {d.geo.matched}
-                  </>
-                ) : (
-                  "Unmapped · " + r.status.toLowerCase()
-                )}
-              </p>
+                <p>
+                  {r.status === "MATCHED" ? (
+                    <>
+                      Census street match · {d.geo.match_type}
+                      <br />
+                      {d.geo.matched}
+                    </>
+                  ) : (
+                    "Unmapped · " + r.status.toLowerCase()
+                  )}
+                </p>
+              </section>
               {["balanced", "confidence"].map((k) => (
                 <section key={k}>
                   <h3>
-                    {k === "balanced" ? "Commercial fit" : "Data confidence"}{" "}
+                    <span>
+                      {k === "balanced" ? "Commercial fit" : "Data confidence"}
+                      <Info
+                        about={
+                          k === "balanced" ? "this fit" : "this confidence"
+                        }
+                      >
+                        {k === "balanced"
+                          ? "A way to order accounts. It does not estimate conversion."
+                          : "Observed quality is " +
+                            d.account.observed_quality +
+                            "%."}
+                      </Info>
+                    </span>
                     <strong>
                       {number(k === "balanced" ? r.fit : r.confidence)} / 100
                     </strong>
@@ -648,20 +658,19 @@ export function AccountDetail({
                           {x.explanation} · {x.status}
                         </small>
                       </div>
+                      <span className="perfRatio">
+                        <i
+                          style={{ width: (100 * x.points) / x.weight + "%" }}
+                        />
+                      </span>
                       <span>
                         {number(x.points)} / {x.weight}
                       </span>
                     </div>
                   ))}
-                  <small>
-                    {k === "balanced"
-                      ? "Prioritization heuristic. No conversion estimate."
-                      : "Evidence coverage " +
-                        r.coverage +
-                        "% · Observed quality " +
-                        d.account.observed_quality +
-                        "%"}
-                  </small>
+                  {k !== "balanced" && (
+                    <small>Evidence coverage {r.coverage}%</small>
+                  )}
                 </section>
               ))}
               <section>

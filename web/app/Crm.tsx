@@ -13,7 +13,7 @@ import {
   Database,
   LockKeyhole,
 } from "lucide-react";
-import { api, base, ErrorLine, Dialog } from "./core";
+import { api, base, ErrorLine, Dialog, Info } from "./core";
 import "./crm.css";
 
 const route = "/integrations/crm";
@@ -203,7 +203,7 @@ function History({ d }: { d: State }) {
       <section className="settingsBlock">
         <div className="settingsHead">
           <h2>Sync history</h2>
-          <small>Latest 20 attempts · Manual only</small>
+          <small>Latest 20</small>
         </div>
         {!d.runs.length ? (
           <p>
@@ -226,8 +226,13 @@ function History({ d }: { d: State }) {
       </section>
       <section className="settingsBlock">
         <div className="settingsHead">
-          <h2>Practice matching</h2>
-          <small>Separate organization and branch links</small>
+          <div className="perfTitle">
+            <h2>Practice matching</h2>
+            <Info about="matching">
+              Organizations and branches link separately. Uncertain matches stay
+              apart, and no imported field changes a verified practice record.
+            </Info>
+          </div>
         </div>
         <div className="settingGrid">
           {["linked", "review", "unmatched"].map((k) => (
@@ -237,10 +242,6 @@ function History({ d }: { d: State }) {
             </div>
           ))}
         </div>
-        <p>
-          Uncertain matches stay separate. No imported field changes verified
-          practice records.
-        </p>
         <ErrorLine error={queue.error} />
         {queue.data?.map((m) => (
           <div className="crmRun" key={m.resource + m.external_id}>
@@ -267,17 +268,22 @@ function History({ d }: { d: State }) {
       </section>
       <section className="settingsBlock">
         <div className="settingsHead">
-          <h2>Metric availability</h2>
-          <small>Based on saved mappings</small>
+          <div className="perfTitle">
+            <h2>Metric availability</h2>
+            <Info about="availability">
+              Based on saved mappings. Mapped fields still need populated
+              records and valid links.
+            </Info>
+          </div>
         </div>
-        <p>
-          Mapped fields still need populated records and valid links.
-          {d.unclassified > 0
-            ? " " +
-              d.unclassified +
-              " active opportunities have no stage classification."
-            : ""}
-        </p>
+        {d.unclassified > 0 && (
+          <div className="perfWarn">
+            <p>
+              <b>{d.unclassified} active opportunities</b> have no stage
+              classification.
+            </p>
+          </div>
+        )}
         {Object.entries(d.metrics).map(([key, gaps]) => (
           <div className="crmMetric" key={key}>
             <b>{key}</b>
@@ -422,7 +428,7 @@ function Editor({ d, back }: { d: State; back: () => void }) {
     </div>
   );
   return (
-    <div className="settingsPage scroll">
+    <div className="settingsPage scroll perf">
       <div className="settingsContent crm">
         <button className="textLink" onClick={back}>
           <ChevronLeft />
@@ -431,7 +437,6 @@ function Editor({ d, back }: { d: State; back: () => void }) {
         <div className="settingsHead">
           <div>
             <h1>Custom CRM</h1>
-            <p>Read-only REST connection for commercial records</p>
           </div>
           <span className="crmHealth">
             <i
@@ -440,7 +445,7 @@ function Editor({ d, back }: { d: State; back: () => void }) {
             {d.health}
           </span>
         </div>
-        <div className="crmTabs">
+        <div className="perfSwitch crmTabs">
           {["Setup", "Field mapping", "Connection"].map((t) => (
             <button
               key={t}
@@ -608,10 +613,7 @@ function Editor({ d, back }: { d: State; back: () => void }) {
               </datalist>
               {tab === "Setup" ? (
                 <>
-                  <p>
-                    Choose another resource to add a path. Only configured
-                    resources will be read.
-                  </p>
+                  <p>Only resources with a path are read.</p>
                   <div className="settingGrid">
                     <label>
                       Pagination

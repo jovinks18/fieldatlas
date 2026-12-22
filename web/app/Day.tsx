@@ -1,8 +1,23 @@
 "use client";
 import { useRef, useState, useEffect, FormEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { ArrowRight, ExternalLink, X, Route } from "lucide-react";
-import { api, Site, Status, nice, ErrorLine, labels } from "./core";
+import {
+  CalendarDays,
+  ExternalLink,
+  X,
+  Route,
+  TriangleAlert,
+} from "lucide-react";
+import {
+  api,
+  Info,
+  Site,
+  Start,
+  Status,
+  nice,
+  ErrorLine,
+  labels,
+} from "./core";
 import maplibregl from "maplibre-gl";
 
 import { picks, storage } from "./daySelection";
@@ -184,7 +199,7 @@ function RouteResult({
   }, [active]);
   return (
     <>
-      <div className="between explorerHeading">
+      <div className="perfHeading">
         <div>
           <h1>
             {result.mode === "simulation"
@@ -192,28 +207,51 @@ function RouteResult({
               : "Confirmed appointments"}
           </h1>
           <p>
-            {result.mode === "simulation"
-              ? "Planning only. No visits confirmed."
-              : "Representative-confirmed windows. Recheck readiness before departure."}{" "}
-            {hours} · Local time {breaks.map((v) => " · Break " + v)}
+            {[hours, ...breaks.map((v) => "Break " + v), "Local time"].join(
+              " · ",
+            )}
           </p>
         </div>
         <button className="outline" onClick={edit}>
           Edit plan
         </button>
       </div>
+      <dl className="perfCards">
+        {[
+          ["Stops", best.stops.length],
+          ["Driving", minutes(best.drive)],
+          ["Distance", miles(best.km)],
+          ["Finish", clock(best.finish)],
+        ].map(([name, value]) => (
+          <div key={name}>
+            <dt>{name}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="perfWarn">
+        <CalendarDays />
+        <p>
+          {result.mode === "simulation" ? (
+            <>
+              <b>Planning only.</b> No visits are confirmed.
+            </>
+          ) : (
+            <>
+              <b>You confirmed these windows.</b> Recheck readiness before you
+              leave.
+            </>
+          )}
+        </p>
+      </div>
       <div className="itinerary">
-        <div className="planOutput">
-          <section className="panel">
-            <div className="between">
-              <h2>Driving route</h2>
-              <b>
-                {best.stops.length} stops · {minutes(best.drive)} ·{" "}
-                {miles(best.km)}
-              </b>
+        <div>
+          <section className="perfBox">
+            <div className="perfTitle">
+              <h2>Route</h2>
             </div>
             <RoadMap result={result} select={select} />
-            <p>
+            <small>
               A start · B end · Valhalla {result.source.engine} ·{" "}
               <a
                 href="https://www.openstreetmap.org/copyright"
@@ -222,51 +260,51 @@ function RouteResult({
               >
                 © OpenStreetMap contributors · ODbL
               </a>
-            </p>
+            </small>
           </section>
-          <section className="panel">
-            <h2>Modeled driving · identical stops</h2>
-            <div className="scroll">
-              <table className="planTable">
+          <section className="perfBox">
+            <div className="perfTitle">
+              <h2>Other orders</h2>
+              <Info about="these driving times">
+                The same stops in a different order. Static road speeds, without
+                parking or live traffic. The optimized order drives the least
+                within your constraints.
+              </Info>
+            </div>
+            <div className="tablewrap">
+              <table className="perfTable">
                 <thead>
                   <tr>
-                    <th>Order</th>
-                    <th>Drive</th>
-                    <th>Distance</th>
-                    <th>Schedule</th>
+                    <th scope="col">Order</th>
+                    <th scope="col">Driving</th>
+                    <th scope="col">Distance</th>
+                    <th scope="col">Finish</th>
                   </tr>
                 </thead>
                 <tbody>
                   {Object.entries({
-                    commercial: "Commercial fit",
-                    nearest: "Nearest neighbor",
                     optimized: "Optimized",
+                    nearest: "Nearest first",
+                    commercial: "Best fit first",
                   }).map(([k, v]) => {
                     const r = result.methods[k];
                     return (
-                      <tr key={k}>
-                        <td>{v}</td>
+                      <tr key={k} className={k === "optimized" ? "on" : ""}>
+                        <th scope="row">{v}</th>
                         <td>{minutes(r.drive)}</td>
                         <td>{miles(r.km)}</td>
-                        <td>
-                          {r.feasible ? "Finish " + clock(r.finish) : r.reason}
-                        </td>
+                        <td>{r.feasible ? clock(r.finish) : r.reason}</td>
                       </tr>
                     );
                   })}
                 </tbody>
               </table>
             </div>
-            <small>
-              Static road speeds. Excludes parking and live traffic. The
-              objective minimizes driving time within your constraints.
-            </small>
           </section>
         </div>
-        <section className="panel daySchedule">
-          <div className="between">
-            <h2>Arrival schedule</h2>
-            <small>End by {clock(best.finish)}</small>
+        <section className="perfBox daySchedule">
+          <div className="perfTitle">
+            <h2>Schedule</h2>
           </div>
           {best.stops.map((v, i) => {
             const s = result.sites.find((r) => r.id === v.id)!;
@@ -276,29 +314,33 @@ function RouteResult({
                 id={"visit-" + (i + 1)}
                 className={"visit " + (active === i + 1 ? "selectedVisit" : "")}
               >
-                <div className="between">
-                  <b>
-                    <span>{i + 1}</span> {clock(v.arrival)} arrival
-                  </b>
-                  <small>{minutes(v.drive)} drive</small>
-                </div>
-                <button className="dayName" onClick={() => open(s)}>
-                  {nice(s.name)} <ArrowRight />
-                </button>
-                <p>{nice(s.address)}</p>
-                <p>
-                  {clock(v.start)} – {clock(v.finish)} · {labels[s.specialty]}
-                </p>
-                <div className="between">
-                  <Status value={s.readiness} />
-                  {directions(result.path[i], result.path[i + 1])}
+                <span className="stopNumber">{i + 1}</span>
+                <div>
+                  <div className="between">
+                    <b>{clock(v.arrival)}</b>
+                    <small>{minutes(v.drive)} drive</small>
+                  </div>
+                  <button className="dayName" onClick={() => open(s)}>
+                    {nice(s.name)}
+                  </button>
+                  <p>{nice(s.address)}</p>
+                  <p>
+                    {clock(v.start)} – {clock(v.finish)} · {labels[s.specialty]}
+                  </p>
+                  <div className="between">
+                    <Status value={s.readiness} />
+                    {directions(result.path[i], result.path[i + 1])}
+                  </div>
                 </div>
               </div>
             );
           })}
-          <div className="between">
-            <b>B · {clock(best.finish)} finish</b>
-            {directions(result.path.at(-2)!, result.path.at(-1)!)}
+          <div className="visit">
+            <span className="stopNumber">B</span>
+            <div className="between">
+              <b>{clock(best.finish)} finish</b>
+              {directions(result.path.at(-2)!, result.path.at(-1)!)}
+            </div>
           </div>
         </section>
       </div>
@@ -437,8 +479,8 @@ export default function Day({
   );
   const ready = sites.every((v) => v.readiness === "VISIT_READY");
   return (
-    <div className="explorer scroll">
-      <div className="explorerBody planning">
+    <div className="explorer scroll perf planning">
+      <div className="perfBody">
         {route.data && (
           <RouteResult
             result={route.data}
@@ -448,39 +490,67 @@ export default function Day({
           />
         )}
         <div hidden={!!route.data}>
-          <div className="between explorerHeading">
+          <div className="perfHeading">
             <div>
-              <h1>Plan a field day</h1>
-              <p>
-                Select up to 11 locations from Territory, Accounts or a saved
-                list. All stops are required.
-              </p>
+              <h1>
+                {!entries.length
+                  ? "Plan a field day"
+                  : entries.length === 1
+                    ? "1 stop to plan"
+                    : entries.length + " stops to plan"}
+              </h1>
             </div>
-            <div className="between">
-              {entries.length > 0 && (
-                <button disabled={route.isPending} onClick={() => remove()}>
+            {entries.length > 0 && (
+              <div className="rowline">
+                <button
+                  className="outline"
+                  disabled={route.isPending}
+                  onClick={() => remove()}
+                >
                   Clear day
                 </button>
-              )}
-              <button className="primary" onClick={accounts}>
-                Choose accounts <ArrowRight />
-              </button>
-            </div>
+                <button className="outline" onClick={accounts}>
+                  Add accounts
+                </button>
+                <button
+                  form="dayPlan"
+                  className="primary"
+                  disabled={!sites.length || blocked || route.isPending}
+                >
+                  <Route />
+                  {route.isPending
+                    ? "Routing…"
+                    : confirmed
+                      ? "Plan confirmed visits"
+                      : "Simulate route"}
+                </button>
+              </div>
+            )}
           </div>
           <ErrorLine error={selection.error} />
           {!entries.length && (
-            <section className="panel">
-              <h2>No stops selected</h2>
-              <p>
-                Check practices and choose “Add to My Day” to build a route.
-              </p>
-            </section>
+            <Start
+              icon={<Route />}
+              title="No stops selected"
+              action="Choose accounts"
+              go={accounts}
+            >
+              Pick up to 11 locations and choose Add to My Day.
+            </Start>
           )}
           {sites.length > 0 && (
-            <form onSubmit={plan}>
+            <form id="dayPlan" onSubmit={plan}>
               <fieldset className="planGrid" disabled={route.isPending}>
-                <section className="panel setupPlan">
-                  <h2>Schedule</h2>
+                <section className="perfBox setupPlan">
+                  <div className="perfTitle">
+                    <h2>Schedule</h2>
+                    <Info about="the schedule">
+                      Every stop is required. Confirmed appointments need Visit
+                      ready at every stop and your own confirmation. A visit
+                      window must hold the full visit; leave both times blank
+                      for a flexible stop.
+                    </Info>
+                  </div>
                   <label>
                     Plan type
                     <select
@@ -494,10 +564,7 @@ export default function Day({
                     </select>
                   </label>
                   {!confirmed ? (
-                    <p>
-                      Planning only. Confirmed appointments require Visit ready
-                      at every stop and confirmation from you.
-                    </p>
+                    <p>Planning only. Nothing is confirmed.</p>
                   ) : (
                     <label className="check">
                       <input name="attested" type="checkbox" required />I have
@@ -547,30 +614,18 @@ export default function Day({
                     />
                   </label>
                 </section>
-                <section className="panel">
-                  <div className="between">
-                    <h2>{sites.length} selected locations</h2>
-                    <button
-                      className="primary"
-                      disabled={blocked || route.isPending}
-                    >
-                      <Route />
-                      {route.isPending
-                        ? "Routing…"
-                        : confirmed
-                          ? "Plan confirmed visits"
-                          : "Simulate route"}
-                    </button>
+                <section className="perfBox">
+                  <div className="perfTitle">
+                    <h2>Stops</h2>
                   </div>
-                  <p>
-                    Windows must include the full visit. Leave both times blank
-                    for flexible stops.
-                  </p>
                   {blocked && (
-                    <p className="error">
-                      Remove excluded or unmapped stops, or geocode them in
-                      Territory first.
-                    </p>
+                    <div className="perfWarn">
+                      <TriangleAlert />
+                      <p>
+                        <b>Some stops cannot be routed.</b> Remove excluded or
+                        unmapped ones, or geocode them in My Territory first.
+                      </p>
+                    </div>
                   )}
                   <ErrorLine error={route.error} />
                   {sites.map((s, i) => (
