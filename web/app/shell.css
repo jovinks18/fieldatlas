@@ -3,14 +3,13 @@
 .calm {
   color-scheme: dark;
   --ground: #0b0a0f;
-  --panel: #14131a;
-  --side: #100f15;
+  --panel: #121117;
   --tile: #24222d;
   --track: #1b1a22;
   --field: #14131a;
-  --soft: #1c1b23;
+  --soft: #1b1a22;
   --hover: #1b1a22;
-  --row: #1a1921;
+  --row: #23212c;
   --on: #1c2540;
   --ink: #f4f3f7;
   --second: #c6c3d0;
@@ -37,12 +36,11 @@
 [data-theme="light"] .calm {
   color-scheme: light;
   --ground: #f1f3f7;
-  --panel: #ffffff;
-  --side: #f8f9fb;
+  --panel: #f7f8fa;
   --tile: #ffffff;
   --track: #e4e6ed;
-  --field: #f8fafc;
-  --soft: #f5f6f9;
+  --field: #ffffff;
+  --soft: #ffffff;
   --hover: #e6e8ef;
   --row: #f7f8fb;
   --on: #eaf0fc;

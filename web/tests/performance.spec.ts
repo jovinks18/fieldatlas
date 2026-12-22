@@ -179,11 +179,19 @@ test.describe.serial("commercial performance", () => {
     expect(await paint()).toBe("dark");
     await expect(tile("signed").locator("dd")).toHaveText("3");
     await shot(page, "05-performance");
+    const about = tile("ramp").getByRole("note", { includeHidden: true });
+    await expect(about).toBeHidden();
+    await tile("ramp")
+      .getByRole("button", { name: /^About/ })
+      .click();
+    await expect(about).toContainText("Coverage");
+    await page.keyboard.press("Escape");
+    await expect(about).toBeHidden();
     await page.getByRole("button", { name: "Territories" }).click();
     await expect(page.locator(".perfTable")).toContainText("Austin, TX");
     await page.locator(".perfTable").scrollIntoViewIfNeeded();
     await shot(page, "06-territories", true, false);
-    await tile("partner_signed").getByRole("button").click();
+    await tile("partner_signed").locator("dd button").click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toContainText("Via Test Partner North");
     await expect(dialog.locator('[data-role="counted"]')).toHaveCount(1);
@@ -231,7 +239,7 @@ test.describe.serial("commercial performance", () => {
       "Test Practice 11",
     );
     await page.getByRole("button", { name: "Group by urgency" }).click();
-    await page.getByRole("button", { name: /^Stuck in stage/ }).click();
+    await page.getByRole("button", { name: /^Stuck/ }).click();
     await expect(rows).toHaveCount(2);
     await page.getByRole("button", { name: "Review settings" }).click();
     await dialog.getByLabel("Stage limit (days)").fill("50");
@@ -256,7 +264,7 @@ test.describe.serial("commercial performance", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole("button", { name: "Pipeline review" }).click();
     await rows.first().click();
-    await expect(dialog).toContainText("Suggested next action");
+    await expect(dialog).toContainText("Suggested next step");
     await dialog.getByRole("button", { name: "Close" }).click();
     await page
       .getByRole("button", { name: "Performance", exact: true })

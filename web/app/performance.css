@@ -8,8 +8,8 @@
 }
 .perf h1 {
   font-size: 32px;
-  font-weight: 500;
-  letter-spacing: -0.5px;
+  font-weight: 600;
+  letter-spacing: -0.7px;
   line-height: 1.15;
   text-wrap: balance;
 }
@@ -21,12 +21,111 @@
   font-variant-numeric: normal;
 }
 .perf h2 {
-  font-size: 19px;
-  font-weight: 500;
+  font-size: 18px;
+  font-weight: 600;
   letter-spacing: -0.2px;
 }
 .perf .outline {
   font-size: 13px;
+}
+.perf .perfIcon {
+  width: 34px;
+  min-height: 34px;
+  padding: 0;
+  justify-content: center;
+}
+.perfCount {
+  min-width: 18px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--on);
+  color: var(--blue);
+  font-size: 11.5px;
+  text-align: center;
+}
+.perf .srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* Every group of content sits in one of these. */
+.perfBox,
+.perfCards > div {
+  min-width: 0;
+  padding: 20px 22px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--soft);
+}
+/* Explanations wait behind an info button. */
+.perfInfo {
+  display: inline-flex;
+  vertical-align: middle;
+}
+.perfInfo > button,
+.perf dt .perfInfo > button {
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--muted);
+}
+.perfInfo > button:hover {
+  background: var(--tile);
+  color: var(--ink);
+}
+.perfInfo svg.lucide {
+  width: 14px;
+  height: 14px;
+}
+.perfInfo > [popover] {
+  position: fixed;
+  inset: auto;
+  width: min(340px, calc(100vw - 24px));
+  max-height: 46vh;
+  margin: 0;
+  padding: 16px 18px;
+  overflow: auto;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  background: var(--tile);
+  color: var(--second);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: 0;
+  text-align: left;
+  white-space: normal;
+  box-shadow: 0 16px 40px #0005;
+}
+.perfExplain,
+.perfExplain > b,
+.perfExplain > span {
+  display: block;
+}
+.perfExplain + .perfExplain {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--edge);
+}
+.perfExplain > b {
+  margin-bottom: 2px;
+  color: var(--ink);
+  font-weight: 600;
+}
+.perfExplain > span {
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 6px;
+}
+.perfExplain i {
+  color: var(--muted);
+  font-style: normal;
 }
 .perfBar,
 .perfTabs,
@@ -65,7 +164,8 @@
   font-weight: 400;
   color: var(--second);
 }
-.perfTabs [aria-pressed="true"] {
+.perfTabs [aria-pressed="true"],
+.perfTabs [aria-pressed="true"]:hover {
   background: var(--ink);
   color: var(--panel);
   font-weight: 500;
@@ -74,12 +174,15 @@
   flex-wrap: wrap;
 }
 .perfFilters label {
-  gap: 4px;
-  padding-left: 10px;
+  padding: 0 6px 0 8px;
   border: 1px solid var(--edge);
   border-radius: 999px;
   color: var(--muted);
   font-size: 13px;
+}
+.perfFilters label.set {
+  border-color: var(--fill);
+  background: var(--on);
 }
 .perfFilters label:focus-within {
   outline: 2px solid #3677ef;
@@ -88,8 +191,8 @@
 .perfFilters select {
   field-sizing: content;
   height: 30px;
-  max-width: 132px;
-  padding: 0 6px 0 2px;
+  max-width: 150px;
+  padding: 0 2px;
   border: 0;
   outline: 0;
   background: transparent;
@@ -114,7 +217,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px 20px;
-  margin-bottom: 20px;
+  margin-bottom: 18px;
 }
 .perfHeading > div:first-child {
   min-width: 0;
@@ -127,28 +230,34 @@
   gap: 6px;
 }
 .perfBody section {
-  margin-top: 34px;
+  margin-top: 14px;
 }
 .perfTitle {
-  justify-content: space-between;
+  gap: 4px;
+  min-height: 32px;
 }
-.perf .perfNote {
-  margin: 12px 0 0;
-  font-size: 12.5px;
-}
-.perf h2 + .perfNote {
-  margin-top: 4px;
+.perfTitle > :is(.perfSwitch, .rowline) {
+  margin-left: auto;
 }
 .perf .perfWarn,
 .perfRecords .perfWarn {
   margin: 14px 0 0;
+  display: flex;
+  gap: 10px;
   padding: 10px 14px;
-  border-radius: 999px;
+  border-radius: 12px;
   background: var(--warn);
   color: var(--warntext);
   font-size: 13px;
 }
+.perfWarn svg.lucide {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+}
 .perf .perfStale {
+  display: block;
   margin: 16px 24px 0;
 }
 .perf .perfWarn p {
@@ -187,27 +296,28 @@
 .perfCards {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
+  gap: 14px;
 }
 /* Six partner figures sit in even rows. */
 .perfCards:has(> :nth-child(5)) {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.perfCards > div {
-  padding: 18px 20px;
-  border-radius: 12px;
-  background: var(--soft);
-}
 .perfCards dt {
-  color: var(--second);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 24px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
 }
 .perfCards dd {
   display: flex;
   align-items: flex-end;
   min-height: 40px;
-  margin: 12px 0 10px;
+  margin: 14px 0 8px;
   font-size: 40px;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: -0.8px;
   line-height: 1;
 }
@@ -225,18 +335,24 @@
 .perfSplit {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(260px, 0.42fr);
-  gap: 0 44px;
+  gap: 0 14px;
 }
 .perfSteps {
-  margin-top: 14px;
+  margin-top: 6px;
 }
 .perfSteps > div {
   display: grid;
-  grid-template-columns: minmax(180px, 0.8fr) minmax(0, 1.4fr);
+  grid-template-columns: minmax(180px, 0.75fr) minmax(0, 1.4fr);
   align-items: center;
   gap: 10px 24px;
-  padding: 18px 0;
+  padding: 16px 0;
   border-top: 1px solid var(--line);
+}
+:is(.perfSteps, .perfList) > div:first-child {
+  border-top: 0;
+}
+:is(.perfSteps, .perfList) > div:last-child {
+  padding-bottom: 0;
 }
 .perfSteps dt {
   font-size: 15px;
@@ -255,7 +371,7 @@
 }
 .perfSteps dd button {
   font-size: 32px;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: -0.6px;
   line-height: 1.2;
 }
@@ -292,7 +408,7 @@
   background: var(--fill);
 }
 .perfList {
-  margin-top: 14px;
+  margin-top: 6px;
 }
 .perfList > div {
   display: flex;
@@ -305,7 +421,8 @@
 .perfList dd {
   flex: none;
   font-size: 20px;
-  letter-spacing: -0.5px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
 }
 .perfList dd button.words {
   font-size: 14px;
@@ -325,7 +442,8 @@
   font-size: 13px;
   font-weight: 400;
 }
-.perfSwitch [aria-pressed="true"] {
+.perfSwitch [aria-pressed="true"],
+.perfSwitch [aria-pressed="true"]:hover {
   background: var(--tile);
   color: var(--ink);
   font-weight: 500;
@@ -333,8 +451,12 @@
 }
 /* Tables */
 .perf .tablewrap {
+  margin-top: 8px;
+}
+.perf .tablewrap:not(.perfBox) {
+  margin-inline: -12px;
   border: 0;
-  margin-top: 14px;
+  background: none;
 }
 .perfTable {
   width: 100%;
@@ -363,7 +485,7 @@
 }
 .perfTable tbody th {
   color: var(--ink);
-  font-weight: 500;
+  font-weight: 600;
 }
 .perfTable tbody tr:last-child > * {
   border-bottom: 0;
@@ -446,6 +568,9 @@
 .perfReview.alone {
   grid-template-columns: minmax(0, 1fr);
 }
+.perfReview:not(.alone) > .perfBody {
+  padding-right: 14px;
+}
 .perfReview > .perfBody {
   width: 100%;
   margin: 0;
@@ -457,9 +582,9 @@
   flex-wrap: wrap;
   gap: 6px;
 }
-.perfChips button {
+.perfChips > button {
   min-height: 30px;
-  padding: 0 11px;
+  padding: 0 10px;
   gap: 6px;
   border: 1px solid var(--edge);
   border-radius: 999px;
@@ -467,45 +592,52 @@
   font-size: 13px;
   font-weight: 400;
 }
-.perfChips span {
+.perfChips > button span {
   opacity: 0.75;
 }
-.perfChips [aria-pressed="true"] {
+.perfChips [aria-pressed="true"],
+.perfChips [aria-pressed="true"]:hover {
   border-color: var(--ink);
   background: var(--ink);
   color: var(--panel);
 }
-.perf .perfDeals {
+.perfDeals {
   display: grid;
-  gap: 24px;
-  margin-top: 22px;
+  gap: 14px;
+  margin-top: 16px;
+}
+.perf .perfDeals > .perfBox {
+  margin: 0;
+  padding: 14px 12px 8px;
 }
 .perfDeals .perfTable {
-  min-width: 700px;
+  min-width: 640px;
   table-layout: fixed;
 }
 .perfDeals :is(th, td) {
   height: 55px;
 }
 .perfDeals th:nth-child(1) {
-  width: 21%;
+  width: 27%;
 }
 .perfDeals th:nth-child(2) {
-  width: 32%;
+  width: 24%;
 }
 .perfDeals th:nth-child(3) {
-  width: 18%;
+  width: 19%;
 }
 .perfDeals th:nth-child(4) {
-  width: 12%;
+  width: 13%;
 }
-.perfDeals thead :is(b, span) {
+.perfDeals thead b {
   color: var(--ink);
-  font-size: 14px;
+  font-family: var(--font-heading), sans-serif;
+  font-size: 16px;
+  font-weight: 600;
 }
-.perfDeals thead span {
+.perfDeals thead b + span {
   margin-left: 4px;
-  color: var(--muted);
+  font-size: 14px;
 }
 .perfDeals tbody tr {
   cursor: pointer;
@@ -527,6 +659,7 @@
   background: none;
 }
 .perfDeals th small {
+  font-weight: 400;
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -593,13 +726,11 @@
   color: var(--red);
 }
 .perfSide {
-  border-left: 1px solid var(--line);
-  background: var(--side);
+  padding: 26px 24px 24px 0;
 }
 .perfSide .perfDeal {
   position: sticky;
-  top: 57px;
-  padding: 26px 24px;
+  top: 83px;
 }
 .perfDeal {
   display: grid;
@@ -608,7 +739,7 @@
 }
 .perfDeal h2 {
   font-size: 22px;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: -0.6px;
   line-height: 1.25;
   overflow-wrap: anywhere;
@@ -620,9 +751,9 @@
 }
 .perfDeal h3 {
   margin: 0 0 8px;
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 500;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
 }
 .perfDeal .rowline {
   gap: 6px;
@@ -632,12 +763,11 @@
   gap: 4px;
   padding: 16px;
   border-radius: 12px;
-  background: var(--tile);
-  box-shadow: 0 0 0 1px var(--line);
+  background: var(--on);
 }
 .perfAction b {
   font-size: 16px;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.35;
 }
 .perfAction :is(a, button) {
@@ -677,44 +807,16 @@
 .perfDeal [aria-current] span {
   font-weight: 600;
 }
-/* Definitions and records */
-.perfDefinitions {
-  margin-top: 28px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
-  font-size: 13px;
-}
-.perfDefinitions summary {
-  color: var(--second);
-}
-.perfDefinitions summary {
-  cursor: pointer;
-}
-.perfDefinitions dl {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
-  gap: 17px 32px;
-  margin-top: 14px;
-}
-.perfDefinitions dt {
-  font-weight: 580;
-}
-.perfDefinitions dd {
-  margin: 2px 0 0;
-  color: var(--second);
-  line-height: 1.55;
-}
-.perfDefinitions dd span {
-  display: block;
-}
+/* Records and settings */
 .perfTotal {
   gap: 14px;
 }
 .perfTotal strong {
   color: var(--ink);
+  font-family: var(--font-heading), sans-serif;
   font-size: 32px;
-  font-weight: 400;
-  letter-spacing: -1.3px;
+  font-weight: 600;
+  letter-spacing: -0.6px;
 }
 .perfTotal small,
 .perfRecord small {
@@ -724,7 +826,11 @@
   display: flex;
   gap: 8px;
   align-items: baseline;
-  margin: 20px 0 4px;
+  margin: 0 0 8px;
+}
+.perfRecords .perfBox {
+  margin-top: 14px;
+  padding: 16px 18px 6px;
 }
 .perfRecord {
   display: flex;
@@ -746,10 +852,18 @@
 .perfSettings fieldset {
   display: grid;
   gap: 8px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--soft);
 }
 .perfSettings legend {
-  margin-bottom: 7px;
-  font-weight: 580;
+  float: left;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+.calm .perfSettings legend {
+  color: var(--ink);
 }
 /* Setup */
 .perf .perfWelcome {
@@ -757,7 +871,8 @@
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   gap: clamp(24px, 4vw, 64px);
   padding: 28px 30px;
-  border-radius: 11px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
   background: var(--soft);
 }
 .perf .perfWelcome h2 {
@@ -809,8 +924,9 @@
 .perfSetup {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
-  gap: 30px clamp(24px, 4vw, 64px);
-  margin-top: 30px;
+  align-items: start;
+  gap: 14px;
+  margin-top: 14px;
 }
 .perfSetup.compact {
   grid-template-columns: minmax(0, 1fr);
@@ -819,10 +935,8 @@
 .perfBody .perfSetup section {
   margin: 0;
 }
-.perfSetup p {
-  margin: 3px 0 10px;
-  color: var(--muted);
-  font-size: 12.5px;
+.perfSetup ul {
+  margin-top: 8px;
 }
 .perfSetup li {
   display: flex;
@@ -831,7 +945,7 @@
   border-top: 1px solid var(--line);
 }
 .perfSetup li b {
-  font-weight: 540;
+  font-weight: 600;
 }
 .perfSetup svg.lucide {
   margin-top: 1px;
@@ -848,15 +962,23 @@
   width: 122px;
   text-align: right;
 }
-.perfNeeds small {
-  display: block;
-  line-height: 1.5;
+.perfNeeds .perfInfo {
+  margin: -2px 0 -2px auto;
+}
+.perfResources span {
+  white-space: nowrap;
+}
+.calm .drawer article > header h2 {
+  color: var(--ink);
+  font-family: var(--font-heading), sans-serif;
+  font-size: 18px;
+  font-weight: 600;
 }
 .perfSetup summary {
   cursor: pointer;
   padding: 10px 0;
   border-top: 1px solid var(--line);
-  font-weight: 580;
+  font-weight: 600;
 }
 .perfSetup summary small {
   float: right;
@@ -874,9 +996,6 @@
   .perfReview {
     grid-template-columns: minmax(0, 1fr) 290px;
   }
-  .perfSide .perfDeal {
-    padding-inline: 18px;
-  }
   .perfDeals .perfTable :is(th, td) {
     padding-inline: 8px;
   }
@@ -887,6 +1006,9 @@
   }
   .perfSide {
     display: none;
+  }
+  .perfReview:not(.alone) > .perfBody {
+    padding-right: 24px;
   }
   .perfSplit {
     grid-template-columns: minmax(0, 1fr);
@@ -910,6 +1032,13 @@
   .perfBody {
     padding: 20px 14px 28px;
   }
+  .perfBox,
+  .perfCards > div {
+    padding: 16px;
+  }
+  .perfReview:not(.alone) > .perfBody {
+    padding-right: 14px;
+  }
   .perf .perfStale {
     margin-inline: 14px;
   }
@@ -917,8 +1046,9 @@
   .perfCards:has(> :nth-child(5)) {
     grid-template-columns: 1fr 1fr;
   }
-  .perfCards > div {
-    padding: 14px;
+  .perfCards,
+  .perfSplit {
+    gap: 10px;
   }
   .perfCards dd {
     font-size: 32px;

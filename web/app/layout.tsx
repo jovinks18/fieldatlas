@@ -6,8 +6,8 @@ import "./workspace.css";
 import "./sales.css";
 import "./shell.css";
 const heading = localFont({
-  src: "./fonts/InterTight-Medium.woff2",
-  weight: "500",
+  src: "./fonts/InterTight-SemiBold.woff2",
+  weight: "600",
   variable: "--font-heading",
 });
 // Runs before the first paint, so neither theme flashes the other one.
