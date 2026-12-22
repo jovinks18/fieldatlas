@@ -588,8 +588,11 @@ test("founder overview shares the allocation, keeps commercial and readiness dat
     (sum: number, s: { eligible: number }) => sum + s.eligible,
     0,
   );
-  await expect(page.locator(".founderMetrics dd").first()).toHaveText(
+  await expect(page.locator(".perfCards dd").last()).toHaveText(
     eligible.toLocaleString("en-US"),
+  );
+  await expect(page.locator(".perf h1")).toHaveText(
+    "Seven markets to open next",
   );
   const top = await page
     .locator(".overviewTable tbody tr")
@@ -597,8 +600,8 @@ test("founder overview shares the allocation, keeps commercial and readiness dat
     .locator("td button")
     .last()
     .getAttribute("title");
-  const orgs = await page.locator(".founderMetrics dd").last().innerText();
-  await page.getByRole("button", { name: "Adjust strategy" }).click();
+  const orgs = await page.locator(".perfCards dd").nth(2).innerText();
+  await page.getByRole("button", { name: "Adjust plan" }).click();
   await expect(page.locator(".planTable tbody tr")).toHaveCount(7);
   await expect(page.locator(".founderMetrics dd").last()).toHaveText(orgs);
   await expect(page.locator(".execution")).toContainText("unknown");
@@ -614,7 +617,7 @@ test("founder overview shares the allocation, keeps commercial and readiness dat
   await nav(page, "Overview");
   await page.reload();
   await expect(page.locator(".overviewTable tbody tr")).toHaveCount(3);
-  await page.getByRole("button", { name: "Compare markets" }).click();
+  await page.getByRole("button", { name: "Compare top two" }).click();
   await expect(page.locator(".marketFocus h2")).toHaveCount(2);
   await nav(page, "Expansion Planner");
   await page.getByRole("button", { name: "Reset", exact: true }).click();

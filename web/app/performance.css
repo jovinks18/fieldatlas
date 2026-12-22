@@ -862,7 +862,7 @@
   margin-bottom: 4px;
   font-weight: 600;
 }
-.calm .perfSettings legend {
+:root .perfSettings legend {
   color: var(--ink);
 }
 /* Setup */
@@ -968,7 +968,7 @@
 .perfResources span {
   white-space: nowrap;
 }
-.calm .drawer article > header h2 {
+:root .drawer article > header h2 {
   color: var(--ink);
   font-family: var(--font-heading), sans-serif;
   font-size: 18px;

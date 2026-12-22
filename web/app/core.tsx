@@ -1,5 +1,5 @@
-import { useEffect, useRef, ReactNode } from "react";
-import { X } from "lucide-react";
+import { useEffect, useId, useRef, useState, ReactNode } from "react";
+import { Info as InfoIcon, X } from "lucide-react";
 
 export type Site = {
   id: string;
@@ -149,6 +149,45 @@ export function Dialog({
         {children}
       </article>
     </dialog>
+  );
+}
+/** An explanation one click away, so the page itself can stay quiet. */
+export function Info({
+  about,
+  children,
+}: {
+  about: string;
+  children: ReactNode;
+}) {
+  const id = useId();
+  const [shown, toggle] = useState(false);
+  return (
+    <span className="perfInfo">
+      <button
+        aria-label={"About " + about}
+        title={"About " + about}
+        popoverTarget={id}
+        onClick={(e) => {
+          const box = e.currentTarget.getBoundingClientRect();
+          const style = document.getElementById(id)!.style;
+          const low = box.top > innerHeight / 2;
+          style.left =
+            Math.max(12, Math.min(box.left - 16, innerWidth - 352)) + "px";
+          style.top = low ? "auto" : box.bottom + 6 + "px";
+          style.bottom = low ? innerHeight - box.top + 6 + "px" : "auto";
+        }}
+      >
+        <InfoIcon />
+      </button>
+      <span
+        id={id}
+        popover="auto"
+        role="note"
+        onToggle={(e) => toggle(e.newState === "open")}
+      >
+        {shown && children}
+      </span>
+    </span>
   );
 }
 export function Empty({ message }: { message: string }) {

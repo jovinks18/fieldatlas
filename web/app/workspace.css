@@ -1,7 +1,7 @@
 /* Shared navigation and desktop workspaces */
 aside {
-  background: #f7f8fa;
-  border-color: #e5e8ed;
+  background: var(--panel);
+  border-color: var(--line);
 }
 .brand {
   height: 64px;
@@ -14,7 +14,7 @@ aside {
   gap: 2px;
   margin: 5px 3px 0;
   padding: 3px;
-  background: #e9ecf1;
+  background: var(--track);
   border-radius: 8px;
 }
 .workspaceSwitch button {
@@ -24,14 +24,14 @@ aside {
   flex: 1;
   padding: 5px;
   font-size: 12.5px;
-  color: #596477;
+  color: var(--muted);
 }
 .workspaceSwitch svg.lucide {
   width: 15px;
   height: 15px;
 }
 .workspaceSwitch [aria-pressed="true"] {
-  background: white;
+  background: var(--soft);
   box-shadow:
     0 1px 3px #0e21451a,
     0 0 0 1px #0e214509;
@@ -51,8 +51,8 @@ aside .bottom button {
 }
 aside button.active {
   font-weight: 580;
-  background: #e6eeff;
-  color: #1756cc;
+  background: var(--tint);
+  color: var(--blue);
 }
 aside .bottom {
   padding-top: 22px;
@@ -90,7 +90,7 @@ aside .collapseSidebar {
 }
 .breadcrumb svg.lucide {
   width: 14px;
-  color: #98a0ac;
+  color: var(--off);
 }
 .topContext {
   margin-left: auto;
@@ -184,7 +184,7 @@ aside .collapseSidebar {
   }
   .work .topbar .search,
   .work .topbar .marketSelect {
-    background: #fff;
+    background: var(--soft);
   }
   .work:has(.founder) .topbar,
   .work:has(.marketWorkspace) .topbar {
@@ -198,14 +198,14 @@ aside .collapseSidebar {
   }
   .explorer:has(.marketWorkspace),
   .work .strategy {
-    background: white;
+    background: var(--soft);
   }
   .marketWorkspace .panel {
     box-shadow: none;
     border-radius: 9px;
   }
   .marketWorkspace .country {
-    background: #fbfcfe;
+    background: var(--panel);
   }
   .marketWorkspace .rankedMarkets {
     border: 0;
@@ -240,12 +240,12 @@ aside .collapseSidebar {
   .accounts th,
   .accounts td {
     padding: 10px clamp(7px, 0.71vw, 12px);
-    border-bottom: 1px solid #e9ecf1;
+    border-bottom: 1px solid var(--line);
   }
   .accounts th {
     font-weight: 540;
-    background: #f8f9fb;
-    color: #536074;
+    background: var(--panel);
+    color: var(--muted);
   }
   .accounts td {
     max-width: clamp(140px, 19vw, 310px);
@@ -268,7 +268,7 @@ aside .collapseSidebar {
     line-height: 1.45;
   }
   .accounts .col-address {
-    color: #495769;
+    color: var(--muted);
   }
   .accounts
     :is(
@@ -339,7 +339,7 @@ aside .collapseSidebar {
 
 /* Overview and planner use the same expansion request. */
 .explorer.founder {
-  background: white;
+  background: var(--soft);
 }
 .founderBody {
   max-width: 1500px;
@@ -377,7 +377,7 @@ aside .collapseSidebar {
   font-size: 13px;
 }
 .planScope span {
-  color: #8a97aa;
+  color: var(--off);
 }
 .founderMetrics {
   display: grid;
@@ -399,7 +399,7 @@ aside .collapseSidebar {
 }
 .founderMetrics dt {
   font-size: 13px;
-  color: #49566a;
+  color: var(--muted);
   font-weight: 510;
 }
 .founderMetrics dd {
@@ -413,103 +413,19 @@ aside .collapseSidebar {
   color: var(--blue);
 }
 .founderMetrics small,
-.shortlistNote,
 .execution p {
   font-size: 12.5px;
-}
-.overviewGrid {
-  margin-top: 30px;
-  display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(450px, 1fr);
-  gap: clamp(25px, 2.8vw, 44px);
-}
-.overviewGrid h2 {
-  font-size: 16px;
-}
-.founder .country {
-  box-shadow: none;
-  border: none;
-  background: #fafbfd;
-  padding: 18px;
-  border-radius: 9px;
-  min-height: 268px;
-  margin: 14px 0 21px;
-  gap: 13px;
-}
-.founder .country svg {
-  flex: auto;
-  max-height: clamp(265px, 35vh, 386px);
-}
-.founder .country path {
-  stroke: white;
-  stroke-width: 2;
-}
-.founder .country .outside {
-  fill: #dfe6ef;
-}
-.founder .base {
-  fill: #132f61;
-  background: #132f61;
-}
-.founder .proposed {
-  fill: #3e78e6;
-  background: #3e78e6;
-}
-.founder .both {
-  fill: #235bcc;
-  stroke: #122d60 !important;
-  stroke-width: 4px !important;
-  background: #235bcc;
-  box-shadow: 0 0 0 2px #122d60;
-}
-.founder .country :is(path.highlighted, path:hover, path:focus) {
-  fill: #123a88;
-  stroke: #123a88;
-  stroke-width: 3px;
-}
-.founder .country text {
-  font-size: 20px;
-  font-weight: 650;
-  fill: white;
-  pointer-events: none;
 }
 .stateKey {
   justify-content: center;
   font-size: 12px;
   gap: 23px;
-  color: #45536a;
+  color: var(--muted);
 }
 .stateKey i {
   width: 10px;
   height: 10px;
   border-radius: 2.5px;
-}
-.baseMarkets h3 {
-  margin-bottom: 7px;
-}
-.baseMarkets button {
-  padding: 10px 2px;
-  width: 100%;
-  justify-content: start;
-  gap: 9px;
-}
-.baseMarkets button svg:first-child {
-  color: var(--blue);
-}
-.baseMarkets button svg:last-child {
-  margin-left: auto;
-}
-.baseMarkets button span,
-.shortlistNote {
-  color: var(--muted);
-  font-size: 12px;
-}
-.shortlist {
-  min-width: 0;
-}
-.shortlist .scroll {
-  max-height: 540px;
-  margin: 14px 0 16px;
 }
 .founder table {
   font-size: 13px;
@@ -523,8 +439,8 @@ aside .collapseSidebar {
 }
 .founder th {
   font-weight: 500;
-  background: #f7f9fc;
-  color: #546176;
+  background: var(--panel);
+  color: var(--muted);
   font-size: 12px;
 }
 .founder th:nth-child(2) {
@@ -537,46 +453,18 @@ aside .collapseSidebar {
 .founder table button {
   padding: 4px;
   min-height: 27px;
-  color: #43546c;
+  color: var(--muted);
 }
 .founder table :is(th, td):last-child {
   padding-inline: 4px 7px;
   width: 35px;
 }
 .founder table tbody tr:is(:hover, .linked) {
-  background: #f1f6ff;
+  background: var(--panel);
 }
 .founder table tr:hover button,
 .founder .planTable strong {
   color: var(--blue);
-}
-.founder .overviewTable td:first-child button {
-  padding-left: 0;
-  color: var(--ink);
-  font-weight: 555;
-  gap: 13px;
-  text-align: left;
-  white-space: normal;
-}
-.founder .overviewTable td:first-child button:hover {
-  color: var(--blue);
-  background: none;
-}
-.overviewTable button span {
-  width: 15px;
-  text-align: center;
-  font-size: 12px;
-  color: #68778d;
-  font-weight: 450;
-}
-.founder .overviewTable td {
-  padding-block: clamp(9px, 1.32vh, 14px);
-}
-.founder .overviewTable td:nth-child(4) {
-  color: var(--blue);
-}
-.shortlistNote {
-  line-height: 1.6;
 }
 .allocationGrid {
   display: grid;
@@ -589,8 +477,8 @@ aside .collapseSidebar {
 }
 .planControls {
   padding: 17px 18px 19px;
-  background: #f8fafc;
-  border: 1px solid #e6eaf0;
+  background: var(--panel);
+  border: 1px solid var(--line);
   border-radius: 9px;
   gap: 15px;
   font-size: 12.5px;
@@ -607,7 +495,7 @@ aside .collapseSidebar {
 }
 .planControls .planChip {
   margin-top: 7px;
-  border: 1px solid #d5e2fc;
+  border: 1px solid var(--line);
   font-size: 12px;
   justify-content: space-between;
   width: 100%;
@@ -652,7 +540,7 @@ aside .collapseSidebar {
   padding-left: 20px;
 }
 .founder .planTable td:nth-child(6) {
-  color: #465468;
+  color: var(--muted);
 }
 .founder .planTable td:first-child {
   max-width: 170px;
@@ -665,13 +553,13 @@ aside .collapseSidebar {
   font-weight: 565;
 }
 .founder .planTable td:last-child button {
-  color: #536780;
+  color: var(--muted);
 }
 .execution {
   padding: 15px 0 17px;
 }
 .execution h2 svg {
-  color: #4b6484;
+  color: var(--muted);
 }
 .execution select {
   font-size: 12px;
@@ -694,17 +582,13 @@ aside .collapseSidebar {
   font-size: 12.5px;
 }
 .founder .scopeNote summary {
-  color: #41506a;
+  color: var(--muted);
   font-weight: 500;
 }
 .founder .scopeNote summary:hover {
   color: var(--blue);
 }
 @media (max-width: 1190px) {
-  .overviewGrid {
-    grid-template-columns: minmax(0, 1fr) minmax(390px, 1.1fr);
-    gap: 20px;
-  }
   .founder :is(th, td),
   .founder .planTable :is(th, td) {
     padding-inline: 6px;
@@ -727,7 +611,6 @@ aside .collapseSidebar {
   }
 }
 @media (max-width: 980px) {
-  .overviewGrid,
   .allocationGrid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -763,10 +646,6 @@ aside .collapseSidebar {
   .founderMetrics dd {
     font-size: 24px;
   }
-  .founder .country {
-    min-height: 0;
-    padding: 8px;
-  }
   .stateKey {
     gap: 10px;
   }
@@ -775,13 +654,6 @@ aside .collapseSidebar {
   }
   .breadcrumb {
     display: none;
-  }
-  .founder .overviewTable td:first-child button {
-    gap: 4px;
-  }
-  .founder .overviewTable :is(th, td) {
-    font-size: 11.5px;
-    padding-inline: 4px;
   }
   .founder .founderHeading .rowline {
     gap: 5px;
@@ -832,14 +704,8 @@ aside .collapseSidebar {
   .founder .founderHeading {
     margin-bottom: 20px;
   }
-  .overviewGrid {
-    margin-top: 22px;
-  }
   .founderMetrics {
     padding-block: 18px;
-  }
-  .founder .country {
-    margin-bottom: 14px;
   }
   .opportunity > .between {
     margin-top: 14px;

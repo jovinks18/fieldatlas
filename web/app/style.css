@@ -1,11 +1,5 @@
 @import "tailwindcss";
 :root {
-  --line: #e2e6ed;
-  --muted: #596678;
-  --blue: #205cd5;
-  --tint: #edf3ff;
-  --bg: #f7f9fc;
-  --ink: #192231;
   font-size: 14px;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
@@ -112,7 +106,7 @@ a.outline {
 }
 button:hover,
 .outline:hover {
-  background: #edf1f6;
+  background: var(--track);
 }
 button:disabled {
   opacity: 0.42;
@@ -126,15 +120,15 @@ a svg {
   margin-left: 6px;
 }
 :focus-visible {
-  outline: 2px solid #3677ef;
+  outline: 2px solid var(--fill);
   outline-offset: 2px;
 }
 input,
 select,
 textarea {
-  border: 1px solid #d6dce5;
+  border: 1px solid var(--line);
   border-radius: 6px;
-  background: white;
+  background: var(--soft);
   padding: 7px 9px;
   color: var(--ink);
   font-weight: 400;
@@ -150,7 +144,7 @@ input[type="checkbox"] {
 }
 input::placeholder,
 textarea::placeholder {
-  color: #717e90;
+  color: var(--muted);
 }
 .primary,
 .outline,
@@ -166,23 +160,23 @@ textarea::placeholder {
 .danger {
   color: #fff;
   background: var(--blue);
-  border: 1px solid #154ebb;
+  border: 1px solid var(--fill);
 }
 .primary:hover {
-  background: #1749b6;
+  background: var(--fill);
 }
 .danger {
-  background: #bb3347;
-  border-color: #b42c41;
+  background: var(--red);
+  border-color: var(--red);
 }
 .danger:hover {
-  background: #912839;
+  background: var(--red);
 }
 .outline,
 .sort {
-  border: 1px solid #d9dfe7;
-  color: #303a49;
-  background: #fff;
+  border: 1px solid var(--line);
+  color: var(--second);
+  background: var(--soft);
 }
 small,
 .minor,
@@ -196,7 +190,7 @@ aside {
   flex-direction: column;
   flex: none;
   width: 200px;
-  background: #f6f8fb;
+  background: var(--panel);
   border-right: 1px solid var(--line);
   padding: 0 12px 12px;
   overflow-y: auto;
@@ -206,10 +200,10 @@ aside {
   padding: 0 10px;
   flex: none;
   gap: 9px;
-  color: #1d5ee6;
+  color: var(--blue);
 }
 .brand strong {
-  color: #162137;
+  color: var(--ink);
   font-size: 19px;
   letter-spacing: -0.75px;
   font-weight: 650;
@@ -223,7 +217,7 @@ aside button {
   width: 100%;
   justify-content: flex-start;
   text-align: left;
-  color: #4b586b;
+  color: var(--muted);
   gap: 11px;
   padding: 9px 11px;
   min-height: 37px;
@@ -234,8 +228,8 @@ aside svg.lucide {
 }
 aside button.active,
 .switch .on {
-  color: #184fbf;
-  background: #e4edff;
+  color: var(--blue);
+  background: var(--tint);
 }
 .pinned {
   margin-top: 22px;
@@ -296,7 +290,7 @@ aside button.active,
   font-size: 16px;
 }
 .market {
-  color: #455268;
+  color: var(--muted);
   gap: 6px;
   font-size: 12.5px;
 }
@@ -309,7 +303,7 @@ aside button.active,
 .search {
   gap: 8px;
   border: 1px solid var(--line);
-  background: #f9fafc;
+  background: var(--panel);
   border-radius: 7px;
   padding: 0 9px;
   height: 34px;
@@ -318,7 +312,7 @@ aside button.active,
 }
 .search:focus-within {
   border-color: var(--blue);
-  background: #fff;
+  background: var(--soft);
 }
 .search input {
   outline: none;
@@ -345,7 +339,7 @@ aside button.active,
 .territory:not(.fallback) .results {
   width: clamp(360px, 30vw, 412px);
   flex: none;
-  border-right: 1px solid #d7dde6;
+  border-right: 1px solid var(--line);
 }
 .territory.fallback .cards {
   display: grid;
@@ -376,7 +370,7 @@ aside button.active,
 }
 .sublabel {
   border-block: 1px solid var(--line);
-  background: #fafbfd;
+  background: var(--panel);
   padding: 6px 19px;
   color: var(--muted);
   justify-content: space-between;
@@ -394,14 +388,14 @@ aside button.active,
   font-weight: 450;
   text-decoration: underline;
   text-underline-offset: 3px;
-  text-decoration-color: #bdc5d0;
+  text-decoration-color: var(--off);
 }
 .scroll,
 .tablewrap {
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: #ced5df transparent;
+  scrollbar-color: var(--edge) transparent;
 }
 .cards {
   flex: 1;
@@ -435,7 +429,7 @@ aside button.active,
   margin-top: 4px;
   font-size: 12.5px;
   font-weight: 400;
-  color: #44536a;
+  color: var(--muted);
 }
 .cardtext > small {
   display: block;
@@ -450,11 +444,11 @@ aside button.active,
 }
 .hover,
 .accounts tbody tr:hover {
-  background: #f5f8ff;
+  background: var(--panel);
 }
 .chosen,
 .chosen.hover {
-  background: #ecf3ff;
+  background: var(--tint);
   box-shadow: inset 3px 0 var(--blue);
 }
 .cardend {
@@ -465,7 +459,7 @@ aside button.active,
 }
 .cardend button {
   padding: 3px;
-  color: #68788c;
+  color: var(--muted);
 }
 .cardend button:hover {
   color: var(--blue);
@@ -481,21 +475,21 @@ aside button.active,
 .fit > span {
   height: 4px;
   width: 43px;
-  background: #dae3f0;
+  background: var(--track);
   border-radius: 2px;
   overflow: hidden;
 }
 .fit i,
 .distribution i {
   display: block;
-  background: #356de2;
+  background: var(--fill);
   height: 100%;
 }
 .status {
   font-size: 12px;
   font-weight: 500;
   gap: 6px;
-  color: #566479;
+  color: var(--muted);
   width: fit-content;
 }
 .status i {
@@ -505,19 +499,19 @@ aside button.active,
   background: currentColor;
 }
 .RESEARCH_REQUIRED {
-  color: #8b5c18;
+  color: var(--late);
 }
 .RESEARCH_REQUIRED i {
-  background: #d99933;
+  background: var(--amber);
 }
 .CALL_FIRST {
-  color: #067964;
+  color: var(--green);
 }
 .HOLD {
-  color: #b03543;
+  color: var(--red);
 }
 .VISIT_READY {
-  color: #19703a;
+  color: var(--green);
 }
 .location {
   color: var(--blue);
@@ -525,7 +519,7 @@ aside button.active,
 .mapwrap {
   flex: 1;
   position: relative;
-  background: #eff2f5;
+  background: var(--track);
   overflow: hidden;
 }
 .mapcanvas {
@@ -542,8 +536,8 @@ aside button.active,
 .mapinfo {
   position: absolute;
   box-shadow: 0 1px 5px #1227441c;
-  border: 1px solid #d9dee5;
-  background: #fff;
+  border: 1px solid var(--line);
+  background: var(--soft);
   border-radius: 8px;
   z-index: 2;
 }
@@ -669,7 +663,7 @@ aside button.active,
 .bulk {
   background: var(--tint);
   justify-content: space-between;
-  color: #174ba7;
+  color: var(--blue);
 }
 .listtitle h2 {
   flex: 1;
@@ -690,7 +684,7 @@ aside button.active,
   justify-content: space-between;
 }
 .switch {
-  background: #f0f3f7;
+  background: var(--track);
   padding: 3px;
   gap: 2px;
   border-radius: 7px;
@@ -702,7 +696,7 @@ aside button.active,
 }
 .switch .on {
   box-shadow: 0 1px 3px #21304220;
-  background: #fff;
+  background: var(--soft);
   color: var(--ink);
 }
 .tablewrap {
@@ -720,7 +714,7 @@ th {
   position: sticky;
   top: 0;
   z-index: 1;
-  color: #4c596c;
+  color: var(--muted);
   background: var(--bg);
   font-size: 12px;
   white-space: nowrap;
@@ -728,7 +722,7 @@ th {
 th,
 td {
   padding: 8px 13px;
-  border-bottom: 1px solid #e7ebf0;
+  border-bottom: 1px solid var(--line);
   vertical-align: middle;
   white-space: nowrap;
 }
@@ -739,7 +733,7 @@ th button {
 }
 th svg.lucide {
   width: 13px;
-  color: #68798e;
+  color: var(--muted);
 }
 td {
   max-width: 240px;
@@ -752,7 +746,7 @@ th input {
 }
 .accounts .namelink {
   font-weight: 550;
-  color: #1d2b42;
+  color: var(--ink);
   min-height: 24px;
   padding: 0;
   text-align: left;
@@ -783,7 +777,7 @@ th:nth-child(2) {
   z-index: 3;
 }
 td.col-name {
-  background: white;
+  background: var(--soft);
 }
 .pager {
   padding: 10px 18px;
@@ -810,7 +804,7 @@ td.col-name {
 }
 .tabs small {
   padding: 0 5px;
-  background: #edf0f5;
+  background: var(--track);
   border-radius: 4px;
 }
 .empty,
@@ -820,7 +814,7 @@ td.col-name {
   color: var(--muted);
 }
 .error {
-  color: #ad3245;
+  color: var(--red);
   padding: 12px;
   overflow-wrap: anywhere;
 }
@@ -833,7 +827,7 @@ dialog {
   max-height: 92dvh;
   width: min(460px, 96vw);
   font-size: 13px;
-  background: white;
+  background: var(--soft);
   box-shadow: 0 12px 44px #13264224;
 }
 dialog::backdrop {
@@ -845,7 +839,7 @@ dialog article > header {
   border-bottom: 1px solid var(--line);
   position: sticky;
   top: 0;
-  background: #fff;
+  background: var(--soft);
   z-index: 3;
 }
 dialog.drawer {
@@ -891,7 +885,7 @@ dialog footer {
 .dialogbody p {
   margin: 7px 0 15px;
   line-height: 1.6;
-  color: #526074;
+  color: var(--muted);
 }
 .detail .minor {
   margin-bottom: 4px;
@@ -949,7 +943,7 @@ dialog footer {
   border-bottom: 1px solid var(--line);
 }
 .hypotheses {
-  background: #f1f6ff;
+  background: var(--panel);
   padding: 5px 16px 15px;
   border-radius: 8px;
 }
@@ -987,7 +981,7 @@ dialog footer {
 }
 .strategy,
 .savedhome {
-  background: #fbfcfe;
+  background: var(--panel);
   flex: 1;
   padding: 26px clamp(18px, 3vw, 48px) 50px;
 }
@@ -1016,7 +1010,7 @@ dialog footer {
   min-width: 0;
   border: 1px solid var(--line);
   border-radius: 9px;
-  background: white;
+  background: var(--soft);
   overflow: hidden;
 }
 .rankhead {
@@ -1032,7 +1026,7 @@ dialog footer {
 .savedhome > button {
   border-radius: 0;
   width: 100%;
-  border-top: 1px solid #e9edf3;
+  border-top: 1px solid var(--line);
   padding: 10px 16px;
   text-align: left;
   gap: 14px;
@@ -1051,10 +1045,10 @@ dialog footer {
   text-align: right;
 }
 .up {
-  color: #067964;
+  color: var(--green);
 }
 .down {
-  color: #b03543;
+  color: var(--red);
 }
 .distribution {
   padding: 14px;
@@ -1069,7 +1063,7 @@ dialog footer {
 }
 .distribution span {
   height: 6px;
-  background: #eef3fb;
+  background: var(--track);
   border-radius: 2px;
 }
 .distribution b {
@@ -1089,10 +1083,11 @@ dialog footer {
   bottom: 24px;
   left: 50%;
   transform: translateX(-50%);
-  background: #17243a;
-  border-radius: 8px;
-  padding: 11px 17px;
-  color: white;
+  background: var(--ink);
+  border-radius: 999px;
+  padding: 11px 18px;
+  color: var(--panel);
+  font-weight: 500;
   z-index: 10;
 }
 @media (min-width: 901px) {
@@ -1527,8 +1522,8 @@ dialog:has(.research > form) {
   border-radius: 6px;
 }
 .research .warn {
-  background: #fff5e5;
-  color: #85470a;
+  background: var(--warn);
+  color: var(--late);
 }
 .research blockquote {
   border-left: 3px solid var(--blue);
@@ -1636,7 +1631,7 @@ dialog:has(.research > form) {
 .settingsBlock {
   display: grid;
   gap: 17px;
-  background: white;
+  background: var(--soft);
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 21px 23px;
@@ -1696,18 +1691,18 @@ dialog:has(.research > form) {
 }
 .connection {
   padding: 5px 9px;
-  background: #f3f5f8;
-  color: #455165;
+  background: var(--track);
+  color: var(--muted);
   border-radius: 5px;
   font-weight: 550;
 }
 .connection.ok {
-  color: #087364;
-  background: #e7f7f3;
+  color: var(--green);
+  background: var(--goodbg);
 }
 .settingsPage .stopButton {
   margin-left: auto;
-  color: #a63346;
+  color: var(--red);
 }
 .settingsPage .setupNote,
 .estimate {
@@ -1730,12 +1725,12 @@ dialog:has(.research > form) {
   gap: 9px;
 }
 .estimate {
-  border: 1px solid #d6e3ff;
-  background: #f3f7ff;
+  border: 1px solid var(--line);
+  background: var(--panel);
 }
 .estimate div {
   margin-top: 9px;
-  color: #22488d;
+  color: var(--blue);
 }
 .estimate p {
   margin: 0;
@@ -1899,7 +1894,7 @@ dialog:has(.research > form) {
   margin-top: 3px;
 }
 .explorerHeading select {
-  background: white;
+  background: var(--soft);
   font-weight: 500;
 }
 .exploreGrid {
@@ -1910,7 +1905,7 @@ dialog:has(.research > form) {
 .explorer .panel {
   border: 1px solid var(--line);
   border-radius: 11px;
-  background: white;
+  background: var(--soft);
   padding: 18px 20px;
   min-width: 0;
   box-shadow: 0 2px 4px #16284704;
@@ -1933,8 +1928,8 @@ dialog:has(.research > form) {
 }
 .country path:hover,
 .country path:focus {
-  fill: #0e376f;
-  stroke: #143563;
+  fill: var(--blue);
+  stroke: var(--second);
   stroke-width: 3;
   outline: none;
 }
@@ -1998,7 +1993,7 @@ dialog:has(.research > form) {
   font-size: 11px;
   border-radius: 5px;
   background: var(--tint);
-  color: #214e9b;
+  color: var(--blue);
   padding: 3px 7px;
 }
 .marketFactors {
@@ -2016,18 +2011,18 @@ dialog:has(.research > form) {
 }
 .meter {
   height: 5px;
-  background: #edf1f7;
+  background: var(--track);
   margin-top: 5px;
   border-radius: 4px;
 }
 .meter i {
   display: block;
-  background: #4380df;
+  background: var(--fill);
   border-radius: 4px;
   height: 100%;
 }
 .meter:nth-child(2) i {
-  background: #138579;
+  background: var(--green);
 }
 .marketFocus details {
   font-size: 12px;
@@ -2054,7 +2049,7 @@ dialog:has(.research > form) {
 }
 .marketTable tr.picked,
 .marketTable tbody tr:hover {
-  background: #f0f6ff;
+  background: var(--panel);
 }
 .marketTable th,
 .marketTable td {
@@ -2062,7 +2057,7 @@ dialog:has(.research > form) {
 }
 .marketTable td button {
   padding: 2px 0;
-  color: #234e97;
+  color: var(--blue);
 }
 .marketTable strong {
   color: var(--blue);
@@ -2173,7 +2168,7 @@ dialog:has(.research > form) {
 }
 .setupPlan .planChip {
   background: var(--tint);
-  color: #164699;
+  color: var(--blue);
   margin-top: 6px;
   white-space: normal;
   text-align: left;
@@ -2269,7 +2264,7 @@ dialog:has(.research > form) {
 }
 .dayMap .dayPin {
   border-radius: 18px;
-  border: 2px solid white;
+  border: 2px solid var(--line);
   min-width: 31px;
   box-shadow: 0 1px 4px #082e6655;
   font-weight: 650;

@@ -447,9 +447,6 @@ function Workspace() {
     };
   }, []);
   useEffect(() => {
-    if (loaded) delete document.documentElement.dataset.boot;
-  }, [loaded]);
-  useEffect(() => {
     if (text === (q.q || "")) return;
     const timer = setTimeout(() => update({ q: text }, true), 200);
     return () => clearTimeout(timer);
@@ -688,12 +685,7 @@ function Workspace() {
   const sideOpen = mobile ? " open" : "";
   const fallback = failed || !mapped.length;
   return (
-    <main
-      className={
-        // The new shell is on trial here before the other screens move to it.
-        (page === "performance" ? "calm" : "") + (collapsed ? " collapsed" : "")
-      }
-    >
+    <main className={collapsed ? "collapsed" : undefined}>
       {mobile && (
         <button
           className="mobileback"
@@ -729,7 +721,7 @@ function Workspace() {
             );
           })}
         </div>
-        {page === "performance" && (
+        {simpleHeader && (
           <MarketSelector
             market=""
             choose={(m) => choose(m, "explorer", q.specialty || "all")}
@@ -766,20 +758,18 @@ function Workspace() {
           </div>
         )}
         <div className="bottom">
-          {page === "performance" && (
-            <button
-              title={light ? "Dark mode" : "Light mode"}
-              onClick={() => {
-                const theme = light ? "dark" : "light";
-                document.documentElement.dataset.theme = theme;
-                localStorage.setItem("fieldatlas.theme", theme);
-                brighten(!light);
-              }}
-            >
-              {light ? <Moon /> : <Sun />}
-              <span>{light ? "Dark mode" : "Light mode"}</span>
-            </button>
-          )}
+          <button
+            title={light ? "Dark mode" : "Light mode"}
+            onClick={() => {
+              const theme = light ? "dark" : "light";
+              document.documentElement.dataset.theme = theme;
+              localStorage.setItem("fieldatlas.theme", theme);
+              brighten(!light);
+            }}
+          >
+            {light ? <Moon /> : <Sun />}
+            <span>{light ? "Dark mode" : "Light mode"}</span>
+          </button>
           <button
             title="Settings"
             className={page === "settings" ? "active" : ""}
@@ -811,7 +801,14 @@ function Workspace() {
         </div>
       </aside>
       <div className="work">
-        <header className={"topbar" + (simpleHeader ? " compactHeader" : "")}>
+        <header
+          className={
+            "topbar" +
+            (simpleHeader || page === "settings" || page === "day"
+              ? " compactHeader"
+              : "")
+          }
+        >
           <button
             className="hamb"
             aria-label="Open navigation"
@@ -819,28 +816,12 @@ function Workspace() {
           >
             <Menu />
           </button>
-          {simpleHeader && (
-            <div className="breadcrumb">
-              Akomi <ChevronRight /> GTM <ChevronRight />
-            </div>
-          )}
           <h2>
             {page === "settings"
               ? "Settings"
               : nav.find((n) => n[0] === page)?.[1]}
           </h2>
-          {page === "performance" ? null : simpleHeader ? (
-            <div className="topContext">
-              <MarketSelector
-                market=""
-                choose={(m) => choose(m, "explorer", q.specialty || "all")}
-              />
-            </div>
-          ) : page === "day" ? (
-            <span className="market">Local road planning</span>
-          ) : page === "settings" ? (
-            <span className="market">Integrations</span>
-          ) : (
+          {!simpleHeader && page !== "settings" && page !== "day" && (
             <>
               <MarketSelector
                 market={q.market || (explorer ? "" : home)}
@@ -860,7 +841,6 @@ function Workspace() {
                     </option>
                   ))}
               </select>
-              <small className="release">CMS · {health.data?.release}</small>
               <div className="flex-1" />
               {!explorer && page !== "strategy" && !listHome && (
                 <label className="search">

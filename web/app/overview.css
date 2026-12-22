@@ -1,0 +1,126 @@
+/* Overview. Boxes, tables and info buttons come from performance.css. */
+.overviewSplit {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  gap: 0 14px;
+}
+.overview :is(.perfTitle > .outline, .footprintBase .outline) {
+  min-height: 32px;
+}
+.overview .perfTitle > .outline {
+  margin-left: auto;
+}
+.overviewTable tbody th button {
+  gap: 0;
+  min-height: 32px;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+}
+.overviewTable tbody th button:hover {
+  background: none;
+  color: var(--blue);
+}
+.overviewTable tbody th span {
+  width: 24px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.overviewTable .perfRatio {
+  display: inline-block;
+  width: 84px;
+  margin-right: 10px;
+  vertical-align: middle;
+}
+.overviewTable :is(th, td):last-child {
+  width: 40px;
+  padding-inline: 0 8px;
+}
+.overviewTable tr.on > * {
+  background: var(--on);
+}
+/* Map */
+.footprint {
+  display: flex;
+  flex-direction: column;
+}
+.footprint .country {
+  flex: 1;
+  gap: 12px;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.footprint .country svg {
+  max-height: 380px;
+}
+.footprint .country path {
+  stroke: var(--soft);
+  stroke-width: 2;
+}
+.footprint .country path.outside {
+  fill: var(--rail);
+}
+.footprint .country path.base,
+.footprint .stateKey .base {
+  fill: var(--green);
+  background: var(--green);
+}
+.footprint .country path.proposed,
+.footprint .stateKey .proposed {
+  fill: var(--fill);
+  background: var(--fill);
+}
+.footprint .country path.both,
+.footprint .stateKey .both {
+  fill: var(--fill);
+  background: var(--fill);
+  box-shadow: 0 0 0 2px var(--green);
+}
+.footprint .country path.both {
+  stroke: var(--green);
+  stroke-width: 5;
+}
+/* Neighbors overlap a state's outline, so the picked one changes tone instead. */
+.footprint .country path:is(.highlighted, :hover, :focus) {
+  filter: brightness(1.35);
+}
+[data-theme="light"] .footprint .country path:is(.highlighted, :hover, :focus) {
+  filter: brightness(0.75);
+}
+.footprint .country text {
+  fill: white;
+  font-size: 20px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.footprint .stateKey {
+  color: var(--second);
+}
+.footprintBase {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.footprintBase h3 {
+  margin: 0 4px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+@media (max-width: 1180px) {
+  .overviewSplit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 700px) {
+  .overviewTable .perfRatio {
+    display: none;
+  }
+}

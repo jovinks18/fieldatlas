@@ -1,17 +1,16 @@
 "use client";
-import { useState, useEffect } from "react";
+import { ReactNode, useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
   ArrowUpRight,
   GitCompareArrows,
   SlidersHorizontal,
+  TriangleAlert,
   X,
-  MapPin,
   ClipboardCheck,
-  ChevronRight,
 } from "lucide-react";
-import { api, Query, ErrorLine, labels } from "./core";
+import { api, Query, ErrorLine, Info, labels } from "./core";
 import {
   Country,
   MarketSearch,
@@ -286,6 +285,15 @@ function Scope({ settings }: { settings: Settings }) {
   );
 }
 
+const counts = "Zero One Two Three Four Five Six Seven Eight Nine".split(" ");
+/** What the numbers on Overview mean, one click away from each of them. */
+const meaning = {
+  eligible:
+    "An eligible location lists 3 to 20 clinicians, at least one of them with a target specialty.",
+  fit: "High fit is the share of a market's eligible locations that score in the high fit band.",
+  groups:
+    "An organization counts once across the whole plan. Organizations in your existing markets are left out.",
+};
 export function Overview({
   planner,
   markets,
@@ -295,26 +303,74 @@ export function Overview({
   markets: (params: Query) => void;
   openMarket: OpenMarket;
 }) {
-  const { data: d, error, settings, specialty } = usePlan();
+  const { data: d, error, loading, settings, specialty } = usePlan();
   const states = useRanks("state", "all", "balanced");
   const [active, highlight] = useState("");
   const total = states.data?.items.reduce((n, r) => n + r.eligible, 0);
   const items = d?.items || [];
-  const scenario =
-    settings.strategy === "regional" ? "balanced" : settings.strategy;
+  const base = d?.existing || [];
+  const most = Math.max(1, ...items.map((m) => m.eligible));
+  const { strategy, targets, reps } = settings;
+  const [first, second] = items;
   function browse(params: Query) {
+    const scenario = strategy === "regional" ? "balanced" : strategy;
     markets({ level: "city", specialty, scenario, ...params });
   }
-  const first = items[0],
-    second = items[1];
-  const base = d?.existing || [];
+  const plural = (n: number, word: string) =>
+    fmt(n) + " " + word + (n === 1 ? "" : "s");
+  const cards: [string, string, string, ReactNode][] = [
+    [
+      "Covered today",
+      d ? fmt(d.existing_sites) : "—",
+      d
+        ? base.length === 1
+          ? label(base[0])
+          : plural(base.length, "market")
+        : "",
+      "Eligible locations in your existing markets. " + meaning.eligible,
+    ],
+    [
+      "New locations",
+      d ? "+" + fmt(d.new_sites) : "—",
+      d ? plural(items.length, "market") : "",
+      "Eligible locations the recommended markets add. " + meaning.eligible,
+    ],
+    [
+      "New organizations",
+      d ? "+" + fmt(d.new_orgs) : "—",
+      d ? fmt(d.total_orgs) + " with today's" : "",
+      meaning.groups,
+    ],
+    [
+      "Nationwide",
+      fmt(total),
+      "All specialties",
+      "Every eligible location in the country. " + meaning.eligible,
+    ],
+  ];
   return (
-    <div className="explorer scroll founder">
-      <div className="founderBody">
-        <div className="between founderHeading">
+    <div className="explorer scroll perf overview">
+      <div className="perfBody">
+        <div className="perfHeading">
           <div>
-            <h1>Expansion overview</h1>
-            <Scope settings={settings} />
+            <h1>
+              {d
+                ? items.length
+                  ? (counts[items.length] || fmt(items.length)) +
+                    (items.length === 1 ? " market" : " markets") +
+                    " to open next"
+                  : "No market fits this plan"
+                : "Markets to open next"}
+            </h1>
+            <p>
+              {[
+                strategies[strategy],
+                plural(+reps, "new rep"),
+                targets.length === 3
+                  ? "All specialties"
+                  : targets.map((k) => labels[k]).join(" and "),
+              ].join(" · ")}
+            </p>
           </div>
           <div className="rowline">
             <button
@@ -323,46 +379,132 @@ export function Overview({
               title={
                 second
                   ? "Compare " + first.label + " and " + second.label
-                  : "Requires two recommendations"
+                  : "Needs two recommended markets"
               }
               onClick={() => browse({ market: first.key, compare: second.key })}
             >
               <GitCompareArrows />
-              Compare markets
+              Compare top two
             </button>
             <button className="primary" onClick={planner}>
               <SlidersHorizontal />
-              Adjust strategy
+              Adjust plan
             </button>
           </div>
         </div>
         <ErrorLine error={error || states.error} />
-        <Metrics
-          entries={[
-            ["Eligible locations", fmt(total), "Nationwide · All specialties"],
-            [
-              "Existing markets",
-              d ? fmt(base.length) : "—",
-              d ? fmt(d.existing_sites) + " eligible locations" : "",
-            ],
-            [
-              "Recommended markets",
-              d ? fmt(items.length) : "—",
-              d ? fmt(d.new_sites) + " additional locations" : "",
-            ],
-            [
-              "Incremental organizations",
-              d ? "+" + fmt(d.new_orgs) : "—",
-              d ? fmt(d.total_orgs) + " total across markets" : "",
-            ],
-          ]}
-        />
-        <div className="overviewGrid">
-          <section className="coveragePane">
-            <div className="between">
-              <h2>Market footprint</h2>
-              <button className="textLink" onClick={() => browse({})}>
-                Explore markets <ArrowUpRight />
+        <dl className="perfCards">
+          {cards.map(([name, value, note, about]) => (
+            <div key={name}>
+              <dt>
+                {name}
+                <Info about={name.toLowerCase()}>{about}</Info>
+              </dt>
+              <dd>{value}</dd>
+              <small>{note}</small>
+            </div>
+          ))}
+        </dl>
+        {!!d?.unassigned && (
+          <div className="perfWarn">
+            <TriangleAlert />
+            <p>
+              <b>{plural(d.unassigned, "rep")} without a market.</b> Adjust the
+              plan to widen the search.
+            </p>
+          </div>
+        )}
+        <div className="overviewSplit">
+          <section className="perfBox">
+            <div className="perfTitle">
+              <h2>Open next</h2>
+              <Info about="these markets">
+                {[
+                  "Markets are listed in the order the plan picks them.",
+                  meaning.eligible,
+                  meaning.fit,
+                  meaning.groups,
+                  targets.length === 2 &&
+                    "Markets and territories open with all specialties.",
+                ]
+                  .filter(Boolean)
+                  .map((text) => (
+                    <span className="perfExplain" key={text as string}>
+                      {text}
+                    </span>
+                  ))}
+              </Info>
+              <button className="outline" onClick={planner}>
+                View plan
+              </button>
+            </div>
+            {!!items.length && (
+              <div className="tablewrap">
+                <table className="perfTable overviewTable">
+                  <thead>
+                    <tr>
+                      <th scope="col">Market</th>
+                      <th scope="col">Locations</th>
+                      <th scope="col">High fit</th>
+                      <th scope="col">New orgs</th>
+                      <th aria-label="Open territory" />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {items.map((m, i) => (
+                      <tr
+                        key={m.key}
+                        onMouseEnter={() => highlight(m.state || "")}
+                        onMouseLeave={() => highlight("")}
+                        className={active && active === m.state ? "on" : ""}
+                      >
+                        <th scope="row">
+                          <button
+                            onFocus={() => highlight(m.state || "")}
+                            onBlur={() => highlight("")}
+                            title={"View market " + m.label}
+                            onClick={() => browse({ market: m.key })}
+                          >
+                            <span>{i + 1}</span>
+                            {m.label}
+                          </button>
+                        </th>
+                        <td>
+                          <span className="perfRatio">
+                            <i
+                              style={{
+                                width: (100 * m.eligible) / most + "%",
+                              }}
+                            />
+                          </span>
+                          {fmt(m.eligible)}
+                        </td>
+                        <td title={fmt(m.high_count) + " high-fit locations"}>
+                          {pct(m.high_count, m.eligible)}
+                        </td>
+                        <td>+{fmt(m.new_orgs)}</td>
+                        <td>
+                          <button
+                            title={"Open territory " + m.label}
+                            aria-label={"Open territory " + m.label}
+                            onClick={() => openMarket(m, specialty)}
+                          >
+                            <ArrowRight />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {loading && <p>Loading markets…</p>}
+          </section>
+          <section className="perfBox footprint">
+            <div className="perfTitle">
+              <h2>Footprint</h2>
+              <button className="outline" onClick={() => browse({})}>
+                Explore
               </button>
             </div>
             <Country
@@ -371,98 +513,28 @@ export function Overview({
               coverage={{ existing: base, items, highlight }}
               drill={(m) => browse({ region: m.state || "" })}
             />
-            <div className="baseMarkets">
-              <h3>Existing markets</h3>
+            <div className="footprintBase">
+              <h3>Your markets</h3>
               {base.map((m) => (
                 <button
+                  className="outline"
                   key={m.key}
                   onClick={() => openMarket(m, specialty)}
-                  title={"Open territory " + label(m)}
+                  title={
+                    "Open territory " +
+                    label(m) +
+                    (m.state ? "" : ". Spans states, so it is not on the map")
+                  }
                 >
-                  <MapPin />
-                  <b>{label(m)}</b>
-                  <span>{levels[m.kind]}</span>
+                  {label(m)}
                   <ArrowRight />
                 </button>
               ))}
               {d && !base.length && (
-                <button className="textLink" onClick={planner}>
-                  Add an existing market
+                <button className="outline" onClick={planner}>
+                  Add a market
                 </button>
               )}
-              {base.some((m) => !m.state) && (
-                <p>Markets without a single state are listed only.</p>
-              )}
-            </div>
-          </section>
-          <section className="shortlist">
-            <div className="between">
-              <h2>Recommended markets</h2>
-              <button className="textLink" onClick={planner}>
-                View plan <ArrowRight />
-              </button>
-            </div>
-            {d?.unassigned ? (
-              <p>
-                {d.unassigned} unallocated. Adjust your plan to broaden the
-                search.
-              </p>
-            ) : null}
-            <div className="scroll">
-              <table className="overviewTable">
-                <thead>
-                  <tr>
-                    <th>City area</th>
-                    <th>Sites</th>
-                    <th>High fit</th>
-                    <th>New orgs</th>
-                    <th aria-label="Open territory" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {items.map((m, i) => (
-                    <tr
-                      key={m.key}
-                      onMouseEnter={() => highlight(m.state || "")}
-                      onMouseLeave={() => highlight("")}
-                      className={active === m.state ? "linked" : ""}
-                    >
-                      <td>
-                        <button
-                          onFocus={() => highlight(m.state || "")}
-                          onBlur={() => highlight("")}
-                          title={"View market " + m.label}
-                          onClick={() => browse({ market: m.key })}
-                        >
-                          <span>{i + 1}</span>
-                          {m.label}
-                        </button>
-                      </td>
-                      <td>{fmt(m.eligible)}</td>
-                      <td>{pct(m.high_count, m.eligible)}</td>
-                      <td>
-                        <b>+{fmt(m.new_orgs)}</b>
-                      </td>
-                      <td>
-                        <button
-                          title={"Open territory " + m.label}
-                          aria-label={"Open territory " + m.label}
-                          onClick={() => openMarket(m, specialty)}
-                        >
-                          <ArrowRight />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            {!d && !error && <p>Loading recommendations…</p>}
-            <div className="shortlistNote">
-              New organizations count once across all territories.
-              {settings.targets.length === 2
-                ? " Markets and territories open with all specialties."
-                : ""}
             </div>
           </section>
         </div>

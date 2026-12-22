@@ -1,6 +1,6 @@
-/* The calm shell: one quiet ground, one raised panel. Performance only for now. */
+/* The shell: one quiet ground, one raised panel. */
 /* Dark by default, with Akomi's violet black and soft blue. */
-.calm {
+:root {
   color-scheme: dark;
   --ground: #0b0a0f;
   --panel: #121117;
@@ -27,13 +27,15 @@
   --green: #62b98b;
   --warn: #2a2113;
   --warntext: #ecca8b;
+  --badbg: #321b22;
+  --goodbg: #16291f;
   --bg: var(--soft);
   --tint: #1c2540;
   --lift: 0 0 0 1px #ffffff0d, 0 1px 2px #0006;
   --drop: 0 1px 3px #0006;
   color: var(--ink);
 }
-[data-theme="light"] .calm {
+[data-theme="light"] {
   color-scheme: light;
   --ground: #f1f3f7;
   --panel: #f7f8fa;
@@ -60,112 +62,104 @@
   --green: #3b7e5a;
   --warn: #fdf5e4;
   --warntext: #6b4a08;
+  --badbg: #fcecee;
+  --goodbg: #e7f4ec;
   --tint: #edf3ff;
   --lift: 0 1px 2px #1a18231a;
   --drop: 0 1px 3px #1a18230d;
 }
-/* Shared controls and dialogs, which carry fixed light colors elsewhere. */
-.calm dialog,
-.calm dialog article > header {
+/* Shared controls and dialogs */
+:root dialog,
+:root dialog article > header {
   background: var(--panel);
   color: var(--ink);
 }
-.calm dialog::backdrop {
+:root dialog::backdrop {
   background: #0a090f99;
 }
-.calm dialog :is(p, legend),
-.calm dialog article > header h2,
-.calm .drawer article > header h2 {
+:root dialog :is(p, legend),
+:root dialog article > header h2,
+:root .drawer article > header h2 {
   color: var(--second);
 }
-.calm :is(input, select, textarea) {
+:root :is(input, select, textarea) {
   border-color: var(--edge);
   background: var(--field);
   color: var(--ink);
 }
-.calm input::placeholder {
+:root input::placeholder {
   color: var(--muted);
 }
-.calm button:hover,
-.calm .outline:hover {
+:root button:hover,
+:root .outline:hover {
   background: var(--hover);
 }
-.calm .outline {
+:root .outline {
   border-color: var(--edge);
   background: transparent;
   color: var(--ink);
 }
-.calm :is(.primary, .outline) {
+:root :is(.primary, .outline) {
   padding-inline: 12px;
   border-radius: 999px;
 }
-.calm .primary {
+:root .primary {
   border-color: var(--ink);
   background: var(--ink);
   color: var(--panel);
 }
-.calm .primary:hover {
+:root .primary:hover {
   border-color: var(--second);
   background: var(--second);
 }
-.calm .error {
+:root .error {
   color: var(--red);
 }
-.calm .scroll {
+:root .scroll {
   scrollbar-color: var(--edge) transparent;
 }
 /* Market search opens from the sidebar, so undo the sidebar's button rules. */
-.calm aside dialog button {
+:root aside dialog button {
   color: var(--ink);
 }
-.calm aside dialog article > header button {
+:root aside dialog article > header button {
   width: auto;
 }
-.calm .marketResults small {
+:root .marketResults small {
   color: var(--muted);
 }
-/* Hold the first paint until the page knows it is showing Performance. */
-[data-boot] body {
-  background: #0b0a0f;
-}
-[data-boot][data-theme="light"] body {
-  background: #f1f3f7;
-}
-[data-boot] main:not(.calm) {
-  visibility: hidden;
-}
-.calm {
+main {
   background: var(--ground);
 }
-.calm aside {
+:root aside {
   background: var(--ground);
   border: 0;
 }
-.calm .brand {
+:root .brand {
   height: 60px;
 }
-.calm .brand strong {
+:root .brand strong {
   color: var(--ink);
   font-size: 17px;
   font-weight: 600;
   letter-spacing: -0.4px;
 }
-.calm .workspaceSwitch {
+:root .workspaceSwitch {
   margin: 0;
   background: var(--track);
   border-radius: 999px;
 }
-.calm .workspaceSwitch button {
+:root .workspaceSwitch button {
   border-radius: 999px;
   color: var(--second);
 }
-.calm .workspaceSwitch [aria-pressed="true"] {
+:root .workspaceSwitch [aria-pressed="true"] {
   background: var(--tile);
   box-shadow: var(--lift);
   color: var(--ink);
   font-weight: 500;
 }
-.calm aside .marketSelect {
+:root aside .marketSelect {
   flex: none;
   margin-top: 14px;
   min-height: 34px;
@@ -178,17 +172,17 @@
   font-size: 13px;
   font-weight: 400;
 }
-.calm aside .marketSelect:hover {
+:root aside .marketSelect:hover {
   background: var(--tile);
 }
-.calm aside .marketSelect svg:last-child {
+:root aside .marketSelect svg:last-child {
   display: none;
 }
-.calm aside nav {
+:root aside nav {
   margin-top: 14px;
   gap: 2px;
 }
-.calm aside :is(nav, .bottom) button {
+:root aside :is(nav, .bottom) button {
   min-height: 36px;
   padding: 0 10px;
   border-radius: 10px;
@@ -196,24 +190,24 @@
   font-size: 13.5px;
   font-weight: 400;
 }
-.calm aside :is(nav, .bottom) button:hover {
+:root aside :is(nav, .bottom) button:hover {
   background: var(--hover);
 }
-.calm aside button.active,
-.calm aside button.active:hover {
+:root aside button.active,
+:root aside button.active:hover {
   background: var(--tile);
   color: var(--ink);
   font-weight: 500;
   box-shadow: var(--lift);
 }
-.calm aside .source {
+:root aside .source {
   border-color: var(--line);
 }
-.calm .work {
+:root .work {
   background: var(--panel);
 }
 @media (min-width: 901px) {
-  .calm .work {
+  :root .work {
     margin: 10px 10px 10px 0;
     border-radius: 14px;
     box-shadow:
@@ -221,7 +215,7 @@
       var(--drop);
     overflow: hidden;
   }
-  .calm .topbar {
+  :root .topbar.compactHeader {
     display: none;
   }
 }

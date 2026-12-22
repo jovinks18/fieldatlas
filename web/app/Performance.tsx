@@ -1,5 +1,5 @@
 "use client";
-import { ReactNode, useId, useState } from "react";
+import { ReactNode, useState } from "react";
 import {
   keepPreviousData,
   useMutation,
@@ -13,13 +13,11 @@ import {
   ChevronRight,
   CircleDashed,
   ExternalLink,
-  Info as InfoIcon,
   Settings2,
   TriangleAlert,
   X,
 } from "lucide-react";
-import { api, Dialog, Empty, ErrorLine, Query, SetQuery } from "./core";
-import "./performance.css";
+import { api, Dialog, Empty, ErrorLine, Info, Query, SetQuery } from "./core";
 
 type Money = { currency: string | null; cents: number };
 type Result = {
@@ -356,39 +354,6 @@ function coverage(m: Metric) {
   );
 }
 
-/** An explanation one click away, so the page itself can stay quiet. */
-function Info({ about, children }: { about: string; children: ReactNode }) {
-  const id = useId();
-  const [shown, toggle] = useState(false);
-  return (
-    <span className="perfInfo">
-      <button
-        aria-label={"About " + about}
-        title={"About " + about}
-        popoverTarget={id}
-        onClick={(e) => {
-          const box = e.currentTarget.getBoundingClientRect();
-          const style = document.getElementById(id)!.style;
-          const low = box.top > innerHeight / 2;
-          style.left =
-            Math.max(12, Math.min(box.left - 16, innerWidth - 352)) + "px";
-          style.top = low ? "auto" : box.bottom + 6 + "px";
-          style.bottom = low ? innerHeight - box.top + 6 + "px" : "auto";
-        }}
-      >
-        <InfoIcon />
-      </button>
-      <span
-        id={id}
-        popover="auto"
-        role="note"
-        onToggle={(e) => toggle(e.newState === "open")}
-      >
-        {shown && children}
-      </span>
-    </span>
-  );
-}
 /** Definition, denominator, dates and coverage for one or more figures. */
 function Explain({ items }: { items: (About & Partial<Metric>)[] }) {
   return items.map((m) => {
