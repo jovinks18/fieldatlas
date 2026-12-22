@@ -1,127 +1,31 @@
-/* The calm shell: one quiet ground, one white panel. Performance only for now. */
-.calm,
-.calm dialog {
-  --ink: #14171f;
-  --muted: #5b6472;
-  --line: #e6e9ee;
-  --edge: #d9dee6;
-  --soft: #f5f6f8;
-  --red: #c02a3b;
-  --amber: #b36b00;
-  color: var(--ink);
-}
-.calm {
-  background: #eff1f4;
-}
-.calm aside {
-  background: #eff1f4;
-  border: 0;
-}
-.calm .brand {
-  height: 60px;
-}
-.calm .brand strong {
-  color: var(--ink);
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: -0.4px;
-}
-.calm .workspaceSwitch {
-  margin: 0;
-  background: #e0e4ea;
-  border-radius: 9px;
-}
-.calm .workspaceSwitch button {
-  color: #4d5665;
-}
-.calm .workspaceSwitch [aria-pressed="true"] {
-  color: var(--ink);
-  font-weight: 500;
-}
-.calm aside .marketSelect {
-  flex: none;
-  margin-top: 14px;
-  min-height: 34px;
-  padding: 0 10px;
-  gap: 10px;
-  border: 1px solid #d5dae2;
-  border-radius: 8px;
-  background: #f7f8fa;
-  color: #4d5665;
-  font-size: 13px;
-  font-weight: 400;
-}
-.calm aside .marketSelect:hover {
-  background: white;
-}
-.calm aside .marketSelect svg:last-child {
-  display: none;
-}
-.calm aside nav {
-  margin-top: 14px;
-  gap: 2px;
-}
-.calm aside :is(nav, .bottom) button {
-  min-height: 36px;
-  padding: 0 10px;
-  border-radius: 8px;
-  color: #4d5665;
-  font-size: 13.5px;
-  font-weight: 400;
-}
-.calm aside :is(nav, .bottom) button:hover {
-  background: #e4e7ec;
-}
-.calm aside button.active,
-.calm aside button.active:hover {
-  background: white;
-  color: var(--ink);
-  font-weight: 500;
-  box-shadow: 0 1px 2px #14171f1a;
-}
-.calm aside .source {
-  border-color: #dde1e8;
-}
-.calm .work {
-  background: white;
-}
-@media (min-width: 901px) {
-  .calm .work {
-    margin: 10px 10px 10px 0;
-    border-radius: 14px;
-    box-shadow:
-      0 0 0 1px #e1e5eb,
-      0 1px 3px #14171f0d;
-    overflow: hidden;
-  }
-  .calm .topbar {
-    display: none;
-  }
-}
 /* Panel */
 .perf {
-  background: white;
+  background: var(--panel);
   font-size: 14px;
 }
 .perf p {
   color: var(--muted);
 }
 .perf h1 {
-  font-size: 30px;
+  font-size: 32px;
   font-weight: 500;
-  letter-spacing: -1.1px;
+  letter-spacing: -0.5px;
   line-height: 1.15;
   text-wrap: balance;
 }
+.perf h1 span {
+  color: var(--muted);
+}
+.perf :is(h1, h2, .perfCards dd, .perfSteps dd button, .perfTotal strong) {
+  font-family: var(--font-heading), sans-serif;
+  font-variant-numeric: normal;
+}
 .perf h2 {
-  font-size: 18px;
+  font-size: 19px;
   font-weight: 500;
-  letter-spacing: -0.4px;
+  letter-spacing: -0.2px;
 }
 .perf .outline {
-  border-color: var(--edge);
-  border-radius: 8px;
-  color: var(--ink);
   font-size: 13px;
 }
 .perfBar,
@@ -147,7 +51,7 @@
   gap: 10px 20px;
   padding: 12px 24px;
   border-bottom: 1px solid var(--line);
-  background: white;
+  background: var(--panel);
 }
 .perfTabs {
   gap: 4px;
@@ -156,14 +60,14 @@
 .perfTabs button {
   min-height: 32px;
   padding: 0 12px;
-  border-radius: 8px;
+  border-radius: 999px;
   font-size: 14px;
   font-weight: 400;
-  color: #4d5665;
+  color: var(--second);
 }
 .perfTabs [aria-pressed="true"] {
   background: var(--ink);
-  color: white;
+  color: var(--panel);
   font-weight: 500;
 }
 .perfFilters {
@@ -173,7 +77,7 @@
   gap: 4px;
   padding-left: 10px;
   border: 1px solid var(--edge);
-  border-radius: 8px;
+  border-radius: 999px;
   color: var(--muted);
   font-size: 13px;
 }
@@ -196,7 +100,7 @@
   height: 32px;
   padding: 0 8px;
   border-color: var(--edge);
-  border-radius: 8px;
+  border-radius: 999px;
   font-size: 13px;
 }
 .perfBody {
@@ -239,9 +143,9 @@
 .perfRecords .perfWarn {
   margin: 14px 0 0;
   padding: 10px 14px;
-  border-radius: 9px;
-  background: #fdf5e4;
-  color: #6b4a08;
+  border-radius: 999px;
+  background: var(--warn);
+  color: var(--warntext);
   font-size: 13px;
 }
 .perf .perfStale {
@@ -275,7 +179,7 @@
   line-height: 1.45;
 }
 .perf dl small.partial {
-  color: #8a5200;
+  color: var(--late);
 }
 .perf dd button:is(.none, .words) {
   color: var(--muted);
@@ -295,7 +199,7 @@
   background: var(--soft);
 }
 .perfCards dt {
-  color: #3c4452;
+  color: var(--second);
 }
 .perfCards dd {
   display: flex;
@@ -303,11 +207,12 @@
   min-height: 40px;
   margin: 12px 0 10px;
   font-size: 40px;
-  letter-spacing: -1.8px;
+  font-weight: 500;
+  letter-spacing: -0.8px;
   line-height: 1;
 }
 .perfCards dd button span {
-  margin-left: 2px;
+  margin-left: 5px;
   color: var(--muted);
   font-size: 18px;
   letter-spacing: -0.3px;
@@ -350,7 +255,8 @@
 }
 .perfSteps dd button {
   font-size: 32px;
-  letter-spacing: -1.3px;
+  font-weight: 500;
+  letter-spacing: -0.6px;
   line-height: 1.2;
 }
 .perfSteps dd button.words {
@@ -365,25 +271,25 @@
 .perfMarks i {
   width: 22px;
   height: 22px;
-  border: 1.5px solid #8b97a8;
+  border: 1.5px solid var(--off);
   border-radius: 4px;
 }
 .perfMarks i.on {
-  border-color: var(--blue);
-  background: var(--blue);
+  border-color: var(--fill);
+  background: var(--fill);
 }
 .perfRatio {
   flex: 1;
   height: 10px;
   max-width: 360px;
   border-radius: 3px;
-  background: #dde2e9;
+  background: var(--rail);
   overflow: hidden;
 }
 .perfRatio i {
   display: block;
   height: 100%;
-  background: var(--blue);
+  background: var(--fill);
 }
 .perfList {
   margin-top: 14px;
@@ -408,22 +314,22 @@
 .perfSwitch {
   gap: 2px;
   padding: 3px;
-  border-radius: 9px;
-  background: #e9ecf1;
+  border-radius: 999px;
+  background: var(--track);
 }
 .perfSwitch button {
   min-height: 27px;
   padding: 0 11px;
-  border-radius: 7px;
-  color: #4d5665;
+  border-radius: 999px;
+  color: var(--second);
   font-size: 13px;
   font-weight: 400;
 }
 .perfSwitch [aria-pressed="true"] {
-  background: white;
+  background: var(--tile);
   color: var(--ink);
   font-weight: 500;
-  box-shadow: 0 1px 2px #14171f1a;
+  box-shadow: var(--lift);
 }
 /* Tables */
 .perf .tablewrap {
@@ -441,7 +347,7 @@
   height: 52px;
   padding: 6px 12px;
   border: 0;
-  border-bottom: 1px solid #eef0f4;
+  border-bottom: 1px solid var(--line);
   background: none;
   font-size: 14px;
   font-weight: 400;
@@ -463,7 +369,7 @@
   border-bottom: 0;
 }
 .perfTable tbody tr:hover > * {
-  background: #f6f8fb;
+  background: var(--row);
 }
 .perfTable tbody tr:is(:hover, .on) > :first-child {
   border-radius: 8px 0 0 8px;
@@ -521,12 +427,12 @@
   content: "";
   width: 8px;
   height: 8px;
-  border: 1.5px solid #8b97a8;
+  border: 1.5px solid var(--off);
   border-radius: 50%;
 }
 .perfStatus.active::before {
-  border-color: #148568;
-  background: #148568;
+  border-color: var(--green);
+  background: var(--green);
 }
 .perfStatus.unknown::before {
   border-color: var(--amber);
@@ -556,8 +462,8 @@
   padding: 0 11px;
   gap: 6px;
   border: 1px solid var(--edge);
-  border-radius: 15px;
-  color: #3c4452;
+  border-radius: 999px;
+  color: var(--second);
   font-size: 13px;
   font-weight: 400;
 }
@@ -567,7 +473,7 @@
 .perfChips [aria-pressed="true"] {
   border-color: var(--ink);
   background: var(--ink);
-  color: white;
+  color: var(--panel);
 }
 .perf .perfDeals {
   display: grid;
@@ -605,7 +511,7 @@
   cursor: pointer;
 }
 .perfDeals tbody tr.on > * {
-  background: #eaf0fc;
+  background: var(--on);
 }
 .perfDeals tbody th button {
   height: auto;
@@ -651,7 +557,7 @@
   background: var(--red);
 }
 .perfDot.blue {
-  background: var(--blue);
+  background: var(--fill);
 }
 .perfStay {
   position: relative;
@@ -660,13 +566,13 @@
   height: 4px;
   margin: 8px 0 4px;
   border-radius: 2px;
-  background: #e3e7ed;
+  background: var(--rail);
 }
 .perfStay i {
   display: block;
   height: 100%;
   border-radius: 2px;
-  background: #7f8a9b;
+  background: var(--bar);
 }
 .perfStay.over i {
   background: var(--amber);
@@ -681,14 +587,14 @@
   background: var(--muted);
 }
 .perfDeals td.late {
-  color: #8a5200;
+  color: var(--late);
 }
 .perfNone {
   color: var(--red);
 }
 .perfSide {
   border-left: 1px solid var(--line);
-  background: #f7f8fa;
+  background: var(--side);
 }
 .perfSide .perfDeal {
   position: sticky;
@@ -726,8 +632,8 @@
   gap: 4px;
   padding: 16px;
   border-radius: 12px;
-  background: white;
-  box-shadow: 0 0 0 1px #e1e5eb;
+  background: var(--tile);
+  box-shadow: 0 0 0 1px var(--line);
 }
 .perfAction b {
   font-size: 16px;
@@ -740,7 +646,7 @@
   justify-content: center;
   min-height: 38px;
   margin-top: 10px;
-  border-radius: 9px;
+  border-radius: 999px;
   font-size: 14px;
   font-weight: 500;
 }
@@ -779,7 +685,7 @@
   font-size: 13px;
 }
 .perfDefinitions summary {
-  color: #4d5665;
+  color: var(--second);
 }
 .perfDefinitions summary {
   cursor: pointer;
@@ -795,7 +701,7 @@
 }
 .perfDefinitions dd {
   margin: 2px 0 0;
-  color: #526074;
+  color: var(--second);
   line-height: 1.55;
 }
 .perfDefinitions dd span {
@@ -835,7 +741,7 @@
   font-size: 12px;
 }
 .perfRecord .why {
-  color: #41506a;
+  color: var(--second);
 }
 .perfSettings fieldset {
   display: grid;
@@ -852,7 +758,7 @@
   gap: clamp(24px, 4vw, 64px);
   padding: 28px 30px;
   border-radius: 11px;
-  background: #f4f7fd;
+  background: var(--soft);
 }
 .perf .perfWelcome h2 {
   font-size: 20px;
@@ -863,7 +769,7 @@
   max-width: 520px;
   font-size: 13.5px;
   line-height: 1.6;
-  color: #46546a;
+  color: var(--second);
 }
 .perfWelcome ol {
   display: grid;
@@ -883,22 +789,22 @@
   width: 25px;
   height: 25px;
   border-radius: 50%;
-  background: white;
+  background: var(--tile);
   color: var(--blue);
   font-weight: 600;
   line-height: 25px;
   text-align: center;
-  box-shadow: 0 0 0 1px #d3dffa;
+  box-shadow: 0 0 0 1px var(--edge);
 }
 .perfWelcome li.done::before {
   content: "✓";
-  background: #148568;
-  color: white;
+  background: var(--green);
+  color: var(--panel);
   box-shadow: none;
 }
 .perfWelcome li span {
   display: block;
-  color: #526074;
+  color: var(--second);
 }
 .perfSetup {
   display: grid;
@@ -929,10 +835,10 @@
 }
 .perfSetup svg.lucide {
   margin-top: 1px;
-  color: #8b98ab;
+  color: var(--off);
 }
 .perfSetup svg.ok {
-  color: #148568;
+  color: var(--green);
 }
 .perfResources span {
   margin-left: auto;

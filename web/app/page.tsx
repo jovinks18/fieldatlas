@@ -35,6 +35,7 @@ import {
   Map as MapIcon,
   MapPin,
   Menu,
+  Moon,
   PanelLeftClose,
   PanelLeftOpen,
   Pencil,
@@ -42,6 +43,7 @@ import {
   Search,
   SearchCheck,
   Settings,
+  Sun,
   SlidersHorizontal,
   Table2,
   Trash2,
@@ -350,6 +352,7 @@ function Workspace() {
   const [q, set] = useState<Query>({}),
     [loaded, load] = useState(false),
     [collapsed, collapse] = useState(false),
+    [light, brighten] = useState(false),
     [mobile, toggleMobile] = useState(false);
   const [text, change] = useState(""),
     [modal, show] = useState(""),
@@ -435,6 +438,7 @@ function Workspace() {
     sync();
     load(true);
     collapse(localStorage.getItem("fieldatlas.collapse") === "1");
+    brighten(document.documentElement.dataset.theme === "light");
     window.addEventListener("popstate", sync);
     window.addEventListener("keydown", key);
     return () => {
@@ -442,6 +446,9 @@ function Workspace() {
       window.removeEventListener("keydown", key);
     };
   }, []);
+  useEffect(() => {
+    if (loaded) delete document.documentElement.dataset.boot;
+  }, [loaded]);
   useEffect(() => {
     if (text === (q.q || "")) return;
     const timer = setTimeout(() => update({ q: text }, true), 200);
@@ -759,6 +766,20 @@ function Workspace() {
           </div>
         )}
         <div className="bottom">
+          {page === "performance" && (
+            <button
+              title={light ? "Dark mode" : "Light mode"}
+              onClick={() => {
+                const theme = light ? "dark" : "light";
+                document.documentElement.dataset.theme = theme;
+                localStorage.setItem("fieldatlas.theme", theme);
+                brighten(!light);
+              }}
+            >
+              {light ? <Moon /> : <Sun />}
+              <span>{light ? "Dark mode" : "Light mode"}</span>
+            </button>
+          )}
           <button
             title="Settings"
             className={page === "settings" ? "active" : ""}

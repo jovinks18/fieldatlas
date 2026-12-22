@@ -1114,7 +1114,7 @@ function PipelineView({
   d: Pipeline;
   focus: string;
   update: SetQuery;
-  heading: (title: string, sub: string, extra?: ReactNode) => ReactNode;
+  heading: (title: ReactNode, sub: string, extra?: ReactNode) => ReactNode;
   settings: () => void;
 }) {
   const [by, group] = useState<"urgency" | "rep">("urgency");
@@ -1704,7 +1704,7 @@ export default function Performance({
     </label>
   );
   const dates = d && day(d.start) + " to " + day(d.end);
-  const heading = (title: string, sub: ReactNode, extra?: ReactNode) => (
+  const heading = (title: ReactNode, sub: ReactNode, extra?: ReactNode) => (
     <div className="perfHeading">
       <div>
         <h1>{title}</h1>
@@ -1740,21 +1740,29 @@ export default function Performance({
       )}
     </div>
   );
+  /** The finding, then its period in a quieter tone. */
   function headline() {
-    if (view === "partners") {
-      const m = (d as Partners).totals.find((x) => x.key === "active_partners");
-      return m?.status === "ok"
-        ? count(m.value as number, "partner") +
-            " brought in business in " +
-            span(m).split(",")[0]
-        : "Channel partners";
-    }
-    const m = (d as Report).period.find((x) => x.key === "signed");
-    return m?.status === "ok"
-      ? count(m.value as number, "practice") +
-          " signed " +
-          (spoken[q.period || "quarter"] || "from " + dates)
-      : "Commercial performance";
+    const [key, items] =
+      view === "partners"
+        ? (["active_partners", (d as Partners).totals] as const)
+        : (["signed", (d as Report).period] as const);
+    const m = items.find((x) => x.key === key);
+    if (m?.status !== "ok")
+      return view === "partners"
+        ? "Channel partners"
+        : "Commercial performance";
+    const n = m.value as number;
+    return view === "partners" ? (
+      <>
+        {count(n, "partner")} brought in business{" "}
+        <span>in {span(m).split(",")[0]}</span>
+      </>
+    ) : (
+      <>
+        {count(n, "practice")} signed{" "}
+        <span>{spoken[q.period || "quarter"] || "from " + dates}</span>
+      </>
+    );
   }
   const body = view === "partners" ? "totals" : "kpis";
   return (

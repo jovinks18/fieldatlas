@@ -1,0 +1,229 @@
+/* The calm shell: one quiet ground, one raised panel. Performance only for now. */
+/* Dark by default, with Akomi's violet black and soft blue. */
+.calm {
+  color-scheme: dark;
+  --ground: #0b0a0f;
+  --panel: #14131a;
+  --side: #100f15;
+  --tile: #24222d;
+  --track: #1b1a22;
+  --field: #14131a;
+  --soft: #1c1b23;
+  --hover: #1b1a22;
+  --row: #1a1921;
+  --on: #1c2540;
+  --ink: #f4f3f7;
+  --second: #c6c3d0;
+  --muted: #9c99aa;
+  --line: #272530;
+  --edge: #383543;
+  --off: #767284;
+  --rail: #312e3b;
+  --bar: #8b8799;
+  --blue: #84a6f5;
+  --fill: #5c86ea;
+  --red: #f27885;
+  --amber: #e0a448;
+  --late: #e6b261;
+  --green: #62b98b;
+  --warn: #2a2113;
+  --warntext: #ecca8b;
+  --bg: var(--soft);
+  --tint: #1c2540;
+  --lift: 0 0 0 1px #ffffff0d, 0 1px 2px #0006;
+  --drop: 0 1px 3px #0006;
+  color: var(--ink);
+}
+[data-theme="light"] .calm {
+  color-scheme: light;
+  --ground: #f1f3f7;
+  --panel: #ffffff;
+  --side: #f8f9fb;
+  --tile: #ffffff;
+  --track: #e4e6ed;
+  --field: #f8fafc;
+  --soft: #f5f6f9;
+  --hover: #e6e8ef;
+  --row: #f7f8fb;
+  --on: #eaf0fc;
+  --ink: #1a1823;
+  --second: #3d3b48;
+  --muted: #5b5866;
+  --line: #e8e9ef;
+  --edge: #dcdee6;
+  --off: #8b8a9c;
+  --rail: #dfe1e9;
+  --bar: #7f7d8f;
+  --blue: #2b5bc2;
+  --fill: #2b5bc2;
+  --red: #b92b3b;
+  --amber: #b36b00;
+  --late: #8a5200;
+  --green: #3b7e5a;
+  --warn: #fdf5e4;
+  --warntext: #6b4a08;
+  --tint: #edf3ff;
+  --lift: 0 1px 2px #1a18231a;
+  --drop: 0 1px 3px #1a18230d;
+}
+/* Shared controls and dialogs, which carry fixed light colors elsewhere. */
+.calm dialog,
+.calm dialog article > header {
+  background: var(--panel);
+  color: var(--ink);
+}
+.calm dialog::backdrop {
+  background: #0a090f99;
+}
+.calm dialog :is(p, legend),
+.calm dialog article > header h2,
+.calm .drawer article > header h2 {
+  color: var(--second);
+}
+.calm :is(input, select, textarea) {
+  border-color: var(--edge);
+  background: var(--field);
+  color: var(--ink);
+}
+.calm input::placeholder {
+  color: var(--muted);
+}
+.calm button:hover,
+.calm .outline:hover {
+  background: var(--hover);
+}
+.calm .outline {
+  border-color: var(--edge);
+  background: transparent;
+  color: var(--ink);
+}
+.calm :is(.primary, .outline) {
+  padding-inline: 12px;
+  border-radius: 999px;
+}
+.calm .primary {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--panel);
+}
+.calm .primary:hover {
+  border-color: var(--second);
+  background: var(--second);
+}
+.calm .error {
+  color: var(--red);
+}
+.calm .scroll {
+  scrollbar-color: var(--edge) transparent;
+}
+/* Market search opens from the sidebar, so undo the sidebar's button rules. */
+.calm aside dialog button {
+  color: var(--ink);
+}
+.calm aside dialog article > header button {
+  width: auto;
+}
+.calm .marketResults small {
+  color: var(--muted);
+}
+/* Hold the first paint until the page knows it is showing Performance. */
+[data-boot] body {
+  background: #0b0a0f;
+}
+[data-boot][data-theme="light"] body {
+  background: #f1f3f7;
+}
+[data-boot] main:not(.calm) {
+  visibility: hidden;
+}
+.calm {
+  background: var(--ground);
+}
+.calm aside {
+  background: var(--ground);
+  border: 0;
+}
+.calm .brand {
+  height: 60px;
+}
+.calm .brand strong {
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.4px;
+}
+.calm .workspaceSwitch {
+  margin: 0;
+  background: var(--track);
+  border-radius: 999px;
+}
+.calm .workspaceSwitch button {
+  border-radius: 999px;
+  color: var(--second);
+}
+.calm .workspaceSwitch [aria-pressed="true"] {
+  background: var(--tile);
+  box-shadow: var(--lift);
+  color: var(--ink);
+  font-weight: 500;
+}
+.calm aside .marketSelect {
+  flex: none;
+  margin-top: 14px;
+  min-height: 34px;
+  padding: 0 10px;
+  gap: 10px;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  background: var(--field);
+  color: var(--second);
+  font-size: 13px;
+  font-weight: 400;
+}
+.calm aside .marketSelect:hover {
+  background: var(--tile);
+}
+.calm aside .marketSelect svg:last-child {
+  display: none;
+}
+.calm aside nav {
+  margin-top: 14px;
+  gap: 2px;
+}
+.calm aside :is(nav, .bottom) button {
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  color: var(--second);
+  font-size: 13.5px;
+  font-weight: 400;
+}
+.calm aside :is(nav, .bottom) button:hover {
+  background: var(--hover);
+}
+.calm aside button.active,
+.calm aside button.active:hover {
+  background: var(--tile);
+  color: var(--ink);
+  font-weight: 500;
+  box-shadow: var(--lift);
+}
+.calm aside .source {
+  border-color: var(--line);
+}
+.calm .work {
+  background: var(--panel);
+}
+@media (min-width: 901px) {
+  .calm .work {
+    margin: 10px 10px 10px 0;
+    border-radius: 14px;
+    box-shadow:
+      0 0 0 1px var(--line),
+      var(--drop);
+    overflow: hidden;
+  }
+  .calm .topbar {
+    display: none;
+  }
+}

@@ -166,6 +166,18 @@ test.describe.serial("commercial performance", () => {
     await expect(page.locator(".perf")).not.toContainText("Not available");
     await expect(tile("signed").locator("dd")).toHaveText("3");
     await expect(page.locator(".perfTable")).toContainText("Ramping");
+    const paint = () =>
+      page.locator(".work").evaluate((el) => getComputedStyle(el).colorScheme);
+    expect(await paint()).toBe("dark");
+    await page.locator("aside").getByTitle("Light mode").click();
+    expect(await paint()).toBe("light");
+    await page.reload();
+    await expect(page.locator("aside").getByTitle("Dark mode")).toBeVisible();
+    expect(await paint()).toBe("light");
+    await shot(page, "05-performance-light");
+    await page.locator("aside").getByTitle("Dark mode").click();
+    expect(await paint()).toBe("dark");
+    await expect(tile("signed").locator("dd")).toHaveText("3");
     await shot(page, "05-performance");
     await page.getByRole("button", { name: "Territories" }).click();
     await expect(page.locator(".perfTable")).toContainText("Austin, TX");
